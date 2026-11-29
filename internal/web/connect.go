@@ -34,7 +34,9 @@ type connectView struct {
 	Profile string
 	// DAVx5 is a template.URL because html/template rewrites any scheme it does
 	// not know to #ZgotmplZ, and davx5:// is the one this link exists for.
-	DAVx5     template.URL
+	DAVx5 template.URL
+	// App is stratus-app on Play, the manifest's related application.
+	App       string
 	Calendars bool
 	Contacts  bool
 }
@@ -92,6 +94,7 @@ func (h *handler) connect(w http.ResponseWriter, r *http.Request, user string) {
 			Server:    absolute(r, "/"),
 			User:      user,
 			Profile:   profilePath,
+			App:       androidApp,
 			DAVx5:     template.URL(davx5Link(o, user)), //nolint:gosec // built by url.URL from the request's host
 			Calendars: h.calendars != nil,
 			Contacts:  h.contacts != nil,

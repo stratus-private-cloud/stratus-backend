@@ -795,7 +795,8 @@ the Apple clients look first, and the answer asks for no password since it
 says only where to look.
 
 **Or let the web UI do it**: *Connect a device* in the user menu, also linked
-from the calendar and the address book, sets a phone up for both at once. On
+from the calendar and the address book, sets a phone up for both at once, and
+links the Stratus app on Google Play, which is the backup. On
 an iPhone, iPad or Mac it downloads a configuration profile with a CalDAV and a
 CardDAV account in it; on Android it opens [DAVx5](https://www.davx5.com) with
 the server and the user filled in. Neither carries the password — iOS asks for
@@ -1106,7 +1107,10 @@ extracted describes bytes that are gone.
 
 **It installs**, and then it is an app: the Stratus mark, the name, no address
 bar. Holding the icon down — or right-clicking it on a desktop — offers the
-four libraries, which is the same menu the bar carries.
+four libraries, which is the same menu the bar carries. **On Android, Chrome
+offers the Stratus app from Google Play instead**, because that is the one that
+backs the camera roll up; the manifest names it as the app to prefer, and
+*Connect a device* links it too. A desktop installs these pages as before.
 
 **Offline it says so, and that is all it promises.** The service worker keeps
 the shell — the stylesheet, the scripts, the icons and one page — so that a

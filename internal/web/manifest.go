@@ -131,6 +131,20 @@ type manifestLaunch struct {
 	ClientMode string `json:"client_mode"`
 }
 
+// manifestApp is stratus-app's listing, which an Android phone is offered in
+// place of installing these pages: on a phone the app is the one that backs
+// up, which is what a personal cloud is there for.
+type manifestApp struct {
+	Platform string `json:"platform"`
+	URL      string `json:"url"`
+	ID       string `json:"id"`
+}
+
+const (
+	androidAppID = "dev.stratus.app"
+	androidApp   = "https://play.google.com/store/apps/details?id=" + androidAppID
+)
+
 type webManifest struct {
 	ID              string              `json:"id"`
 	Name            string              `json:"name"`
@@ -151,6 +165,10 @@ type webManifest struct {
 	Screenshots     []manifestShot      `json:"screenshots"`
 	Shortcuts       []manifestShortcut  `json:"shortcuts"`
 	ShareTarget     manifestShareTarget `json:"share_target"`
+	// PreferRelatedApplications is honoured by Chrome on Android alone, so a
+	// desktop still installs the pages.
+	PreferRelatedApplications bool          `json:"prefer_related_applications"`
+	RelatedApplications       []manifestApp `json:"related_applications"`
 }
 
 // shortcuts are the bar's own Gallery menu said a second time, where a
@@ -238,6 +256,8 @@ func (h *handler) manifest(w http.ResponseWriter, _ *http.Request) {
 		m.Shortcuts = append(m.Shortcuts, s)
 	}
 	m.ShareTarget = shareTarget()
+	m.PreferRelatedApplications = true
+	m.RelatedApplications = []manifestApp{{Platform: "play", URL: androidApp, ID: androidAppID}}
 
 	w.Header().Set("Content-Type", manifestType)
 	// An hour. It is read on the way to an install and then rarely, and what it

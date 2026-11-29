@@ -394,6 +394,17 @@ Hard constraints, in the same spirit as the rest of the project:
   `any maskable` rather than carrying a second, padded drawing for launchers
   that mask. The apple-touch-icon is the same picture at 180.
 
+  **And it prefers the app on Android** (#RELATED): `related_applications`
+  names `stratus-app` on Play and `prefer_related_applications` is true, so
+  Chrome on Android offers that listing where it would have offered to
+  install these pages. On a phone the app is what backs up, which is what a
+  personal cloud is judged on, and it has its own share target
+  (stratus-app#128) -- so what the phone gives up is this one's, and that was
+  the trade. Only Chrome on Android reads it; a desktop installs as before.
+  `getInstalledRelatedApps` stays out of reach on purpose: it needs the app to
+  name every origin it trusts, and each server here is its own. The same
+  listing is a card on `/connect`.
+
   **The rest of what it declares is what an installer reads**: the language and
   its direction, an orientation of `any` because a file browser reads both ways
   round, the categories a store would file this under, and a `launch_handler`
