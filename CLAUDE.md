@@ -2221,7 +2221,9 @@ Restraint here is principle 3, not laziness:
   is the one place this departs from RFC 4791 on purpose -- DAVx5 sends
   `calendar-timezone` with every calendar it makes. `PROPPATCH` is all or
   nothing, a refused property 403 and the rest 424, and the color is a column
-  of its own spliced into `PROPFIND` the way the sync token is. A time-range query loads the whole
+  of its own, read out by the library's own `PROPFIND` since go-webdav 0.8.0
+  gave `caldav.Calendar` a `Color` -- it used to be spliced in the way the sync
+  token still is. A time-range query loads the whole
   calendar and decides in Go, which is where recurrence is matched; narrowing
   by a date column first would drop an event that repeats into the window. **`sync-collection` is answered in front of the library**, which rejects any
   `REPORT` it does not know and has no hook for a property: the `REPORT` is
