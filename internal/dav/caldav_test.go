@@ -75,11 +75,11 @@ func TestACalendarClientFindsItsCalendars(t *testing.T) {
 	calPath := cals[0].Path
 
 	weekly, err := client.PutCalendarObject(ctx, calPath+"standup.ics",
-		icsEvent(t, "standup", "20240102T090000Z", "RRULE:FREQ=WEEKLY\r\n"))
+		icsEvent(t, "standup", "20240102T090000Z", "RRULE:FREQ=WEEKLY\r\n"), nil)
 	if err != nil {
 		t.Fatalf("PutCalendarObject: %v", err)
 	}
-	if _, err = client.PutCalendarObject(ctx, calPath+"once.ics", icsEvent(t, "once", "20240110T090000Z", "")); err != nil {
+	if _, err = client.PutCalendarObject(ctx, calPath+"once.ics", icsEvent(t, "once", "20240110T090000Z", ""), nil); err != nil {
 		t.Fatalf("PutCalendarObject: %v", err)
 	}
 
@@ -150,7 +150,7 @@ func TestACalendarClientFindsItsCalendars(t *testing.T) {
 		t.Errorf("PUT of free and busy time = %d, want 409 with supported-calendar-component", code)
 	}
 
-	if err = client.RemoveAll(ctx, calPath+"once.ics"); err != nil {
+	if err = client.RemoveAll(ctx, calPath+"once.ics", nil); err != nil {
 		t.Fatalf("DELETE: %v", err)
 	}
 	if _, err = client.GetCalendarObject(ctx, calPath+"once.ics"); err == nil {

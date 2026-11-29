@@ -1,8 +1,10 @@
 package dav_test
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -71,11 +73,11 @@ func TestAContactsClientFindsItsAddressBook(t *testing.T) {
 	}
 	book := books[0].Path
 
-	ada, err := client.PutAddressObject(ctx, book+"ada.vcf", person("ada", "Ada Lovelace"))
+	ada, err := client.PutAddressObject(ctx, book+"ada.vcf", person("ada", "Ada Lovelace"), nil)
 	if err != nil {
 		t.Fatalf("PutAddressObject: %v", err)
 	}
-	if _, err = client.PutAddressObject(ctx, book+"alan.vcf", person("alan", "Alan Turing")); err != nil {
+	if _, err = client.PutAddressObject(ctx, book+"alan.vcf", person("alan", "Alan Turing"), nil); err != nil {
 		t.Fatalf("PutAddressObject: %v", err)
 	}
 	got, err := client.GetAddressObject(ctx, book+"ada.vcf")
@@ -98,19 +100,33 @@ func TestAContactsClientFindsItsAddressBook(t *testing.T) {
 	if err != nil || first.SyncToken == "" || len(first.Updated) != 2 {
 		t.Fatalf("a first sync = %+v, %v; want both", first, err)
 	}
-	if err = client.RemoveAll(ctx, book+"alan.vcf"); err != nil {
+	if err = client.RemoveAll(ctx, book+"alan.vcf", nil); err != nil {
 		t.Fatalf("DELETE: %v", err)
 	}
-	if ada, err = client.PutAddressObject(ctx, book+"ada.vcf", person("ada", "Ada King")); err != nil {
+	if ada, err = client.PutAddressObject(ctx, book+"ada.vcf", person("ada", "Ada King"), nil); err != nil {
 		t.Fatalf("PutAddressObject: %v", err)
 	}
-	next, err := client.SyncCollection(ctx, book, &carddav.SyncQuery{SyncToken: first.SyncToken})
+	// Asked by hand: go-webdav 0.8.0's carddav client reads a deletion's 404
+	// with a type assertion its own Response.Path no longer satisfies, and
+	// panics printing the result (caldav's uses errors.As and is fine).
+	report, err := http.NewRequestWithContext(ctx, "REPORT", srv.URL+book, strings.NewReader(`<?xml version="1.0" encoding="utf-8"?>
+<D:sync-collection xmlns:D="DAV:"><D:sync-token>`+first.SyncToken+`</D:sync-token>
+<D:sync-level>1</D:sync-level><D:prop><D:getetag/></D:prop></D:sync-collection>`))
 	if err != nil {
-		t.Fatalf("SyncCollection: %v", err)
+		t.Fatal(err)
 	}
-	if len(next.Updated) != 1 || next.Updated[0].Path != book+"ada.vcf" || len(next.Deleted) != 1 ||
-		next.Deleted[0] != book+"alan.vcf" || next.SyncToken == first.SyncToken {
-		t.Errorf("a sync after a write and a delete = %+v", next)
+	report.Header.Set("Content-Type", "application/xml")
+	resp, err := hc.Do(report)
+	if err != nil {
+		t.Fatalf("REPORT sync-collection: %v", err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	next := string(raw)
+	gone := regexp.MustCompile(`<href[^>]*>` + regexp.QuoteMeta(book) + `alan\.vcf</href>\s*<status[^>]*>HTTP/1\.1 404`)
+	if resp.StatusCode != http.StatusMultiStatus || !strings.Contains(next, book+"ada.vcf") ||
+		!gone.MatchString(next) || strings.Contains(next, first.SyncToken) {
+		t.Errorf("a sync after a write and a delete = %d\n%s", resp.StatusCode, next)
 	}
 
 	put := func(name, ifMatch, body string) int {
