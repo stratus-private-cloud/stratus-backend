@@ -438,7 +438,7 @@ Hard constraints, in the same spirit as the rest of the project:
   registers nothing and gets the server-rendered site every page here already
   is, which is also what a browser with no worker support gets.
 
-- **The player bar has a script too, and this is its paragraph** (#MEDIA).
+- **The player bar has a script too, and this is its paragraph** (#618).
   A track playing in the bar was invisible to the system: no title on the
   lock screen or in Android's notification, and a headset's buttons or a
   keyboard's media keys could pause it but not skip it. The Media Session API

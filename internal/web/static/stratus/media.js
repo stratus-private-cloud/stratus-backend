@@ -1,4 +1,4 @@
-// Tells the system what the player bar is playing (#MEDIA), so a lock
+// Tells the system what the player bar is playing (#618), so a lock
 // screen, a notification and a headset show the track and can skip it. The
 // tags are on the bar's audio, and next and previous press the bar's own
 // buttons, so the queue stays the bar's URLs and nothing here knows it. Play,

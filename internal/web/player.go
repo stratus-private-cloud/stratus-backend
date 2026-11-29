@@ -29,7 +29,7 @@ import (
 //
 // The audio carries the track's tags for media.js, which tells the system
 // what is playing so a lock screen, a notification or a headset can show and
-// skip it (#MEDIA); its next and previous are these buttons pressed.
+// skip it (#618); its next and previous are these buttons pressed.
 const trackParam = "track"
 
 // barView is the track the bar is playing, and where it goes next.
