@@ -141,7 +141,13 @@ func DSN(raw string) (string, error) {
 		cfg.Params[k] = v
 	}
 	cfg.ClientFoundRows = true
-	cfg.Collation = params["collation"]
+	// With the charset named, because the handshake carries a collation in
+	// one byte and this one's id is 309: without it the driver used to fall
+	// back to the server's default in silence, and since 1.10.2 refuses.
+	// With it, every connection opens with SET NAMES ... COLLATE.
+	if err := cfg.Apply(mysqldriver.Charset("utf8mb4", params["collation"])); err != nil {
+		return "", err
+	}
 	delete(cfg.Params, "clientFoundRows")
 	delete(cfg.Params, "collation")
 
