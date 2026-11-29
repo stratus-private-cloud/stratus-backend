@@ -394,7 +394,7 @@ Hard constraints, in the same spirit as the rest of the project:
   `any maskable` rather than carrying a second, padded drawing for launchers
   that mask. The apple-touch-icon is the same picture at 180.
 
-  **And it prefers the app on Android** (#RELATED): `related_applications`
+  **And it prefers the app on Android** (#620): `related_applications`
   names `stratus-app` on Play and `prefer_related_applications` is true, so
   Chrome on Android offers that listing where it would have offered to
   install these pages. On a phone the app is what backs up, which is what a
