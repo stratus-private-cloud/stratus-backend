@@ -21,6 +21,11 @@ type readManifest struct {
 	LaunchHandler   struct {
 		ClientMode string `json:"client_mode"`
 	} `json:"launch_handler"`
+	TabStrip struct {
+		NewTabButton struct {
+			URL string `json:"url"`
+		} `json:"new_tab_button"`
+	} `json:"tab_strip"`
 	PreferRelatedApplications bool `json:"prefer_related_applications"`
 	RelatedApplications       []struct {
 		Platform, URL, ID string
@@ -181,8 +186,13 @@ func TestWhatAnInstallerIsTold(t *testing.T) {
 	if m.LaunchHandler.ClientMode != "navigate-existing" {
 		t.Errorf("client_mode = %q, want one window", m.LaunchHandler.ClientMode)
 	}
-	if len(m.DisplayOverride) == 0 || m.DisplayOverride[0] != "standalone" {
-		t.Errorf("display_override = %v, want the mode this UI is laid out for first", m.DisplayOverride)
+	// Tabs where a browser has them, and otherwise the window this UI is
+	// laid out for, which is also what display says.
+	if len(m.DisplayOverride) < 2 || m.DisplayOverride[0] != "tabbed" || m.DisplayOverride[1] != "standalone" {
+		t.Fatalf("display_override = %v, want tabbed and then standalone", m.DisplayOverride)
+	}
+	if m.TabStrip.NewTabButton.URL != "/files/" {
+		t.Errorf("a new tab opens %q", m.TabStrip.NewTabButton.URL)
 	}
 	// An Android phone is offered the app, which is the one that backs up.
 	if !m.PreferRelatedApplications || len(m.RelatedApplications) != 1 ||
@@ -190,9 +200,9 @@ func TestWhatAnInstallerIsTold(t *testing.T) {
 		t.Errorf("related applications = %v %+v, want stratus-app on Play, preferred",
 			m.PreferRelatedApplications, m.RelatedApplications)
 	}
-	if m.DisplayOverride[0] != m.Display {
-		t.Errorf("display_override starts at %q and display is %q, which are two answers to one question",
-			m.DisplayOverride[0], m.Display)
+	if m.DisplayOverride[1] != m.Display {
+		t.Errorf("display_override falls back to %q and display is %q, which are two answers to one question",
+			m.DisplayOverride[1], m.Display)
 	}
 }
 
