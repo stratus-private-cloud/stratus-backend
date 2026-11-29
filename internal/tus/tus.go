@@ -286,6 +286,12 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, "the upload is not at that offset", http.StatusConflict)
 	case errors.Is(err, db.ErrInvalidPath):
 		http.Error(w, "that is not a path this server will store", http.StatusBadRequest)
+	// The store's outage and not this server's fault (#609): a client retries
+	// a 503 that says when, and the request log has it at warn.
+	case errors.Is(err, storage.ErrUnavailable):
+		slog.WarnContext(r.Context(), "serving an upload", "method", r.Method, "path", r.URL.Path, "err", err)
+		w.Header().Set("Retry-After", storage.RetryAfter)
+		http.Error(w, "the store is unavailable; try again later", http.StatusServiceUnavailable)
 	default:
 		slog.ErrorContext(r.Context(), "serving an upload", "method", r.Method, "path", r.URL.Path, "err", err)
 		http.Error(w, "the upload failed", http.StatusInternalServerError)

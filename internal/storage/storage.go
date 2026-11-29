@@ -28,7 +28,17 @@ var (
 	// off. It is what a client learns from, so it is a sentinel rather than a
 	// driver's own words: tus answers 409 to it and the client asks again.
 	ErrUploadOffset = errors.New("storage: upload offset mismatch")
+	// ErrUnavailable is a store that said it cannot answer now -- S3's 503 or
+	// SlowDown, past the client's own retries -- which is an outage on the
+	// other side and not a fault here: the adapters answer 503 with a
+	// Retry-After to it, and nothing reports it as an error (#609).
+	ErrUnavailable = errors.New("storage: store unavailable")
 )
+
+// RetryAfter is the Retry-After every adapter sends with ErrUnavailable's 503,
+// in seconds. A guess, since the store does not say: B2's outages have lasted
+// minutes, and a client that asks every half minute is not what keeps it down.
+const RetryAfter = "30"
 
 // Unlimited is what FreeSpace answers when the backend cannot say how much room
 // is left -- which for an object store is the truth rather than an evasion.

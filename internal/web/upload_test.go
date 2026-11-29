@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/files"
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 	"github.com/stratus-private-cloud/stratus-backend/internal/storage/storagetest"
 )
 
@@ -318,6 +319,24 @@ func TestUploadWhenTheStoreRefuses(t *testing.T) {
 	working := files.New(blobs, meta)
 	if _, err := working.Stat(t.Context(), username, "notes.txt"); err == nil {
 		t.Error("a file exists after an upload that never landed")
+	}
+}
+
+// TestUploadWhenTheStoreIsDown (#609): an outage on the store's side is a page
+// that says to try again, and a 503 the request log keeps at warn.
+func TestUploadWhenTheStoreIsDown(t *testing.T) {
+	t.Parallel()
+	blobs, meta := backends(t)
+	down := files.New(storagetest.FailOn(t, blobs, "Put").As(storage.ErrUnavailable), meta)
+	h := handlerOver(t, down, blobs, meta)
+	cookie := signIn(t, h)
+
+	rec := upload(t, h, "/files/", cookie, "notes.txt", "hello")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("uploading into a store that is down = %d, want 503", rec.Code)
+	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Error("the 503 does not say when to come back")
 	}
 }
 
