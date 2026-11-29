@@ -341,6 +341,9 @@ func (b *calendarBackend) calendar(c db.Calendar) caldav.Calendar {
 		Name:                  c.DisplayName,
 		Description:           c.Description,
 		SupportedComponentSet: strings.Split(c.Components, ","),
+		// Empty is no property at all, which is what a client takes as its
+		// cue to pick one.
+		Color: c.Color,
 	}
 }
 

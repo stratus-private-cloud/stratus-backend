@@ -293,8 +293,9 @@ const supportedReports = `<supported-report xmlns="DAV:"><report><calendar-query
 	`<supported-report xmlns="DAV:"><report><sync-collection/></report></supported-report>`
 
 // calendarExtras is what a calendar adds to the library's PROPFIND: the
-// three properties sync-collection needs, and the color.
-var calendarExtras = []xml.Name{propSyncToken, propCTag, propSupportedReport, propColor}
+// three properties sync-collection needs. The color is the library's own
+// since go-webdav 0.8.0.
+var calendarExtras = []xml.Name{propSyncToken, propCTag, propSupportedReport}
 
 // propfindExtras passes a PROPFIND to the library and, when it asked for any
 // of the properties wanted -- ones the library does not know -- adds them to
@@ -355,16 +356,11 @@ func (b *calendarBackend) calendarValues(r *http.Request, p string) (map[xml.Nam
 		return nil, mapCalendarErr(r.Context(), err)
 	}
 	token := string(escapeText(syncToken(c.ID, c.SyncToken)))
-	values := map[xml.Name]string{
+	return map[xml.Name]string{
 		propSyncToken:       token,
 		propCTag:            token,
 		propSupportedReport: supportedReports,
-	}
-	// A color nobody chose stays the 404 it was: a client then picks one.
-	if c.Color != "" {
-		values[propColor] = c.Color
-	}
-	return values, nil
+	}, nil
 }
 
 // spliceProps moves the properties values has out of the 404 the library
