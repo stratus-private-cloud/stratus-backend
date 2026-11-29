@@ -438,6 +438,23 @@ Hard constraints, in the same spirit as the rest of the project:
   registers nothing and gets the server-rendered site every page here already
   is, which is also what a browser with no worker support gets.
 
+- **The player bar has a script too, and this is its paragraph** (#618).
+  A track playing in the bar was invisible to the system: no title on the
+  lock screen or in Android's notification, and a headset's buttons or a
+  keyboard's media keys could pause it but not skip it. The Media Session API
+  is the only way to say what is playing and to answer next and previous, and
+  it has no markup form. `internal/web/static/stratus/media.js`, thirty lines:
+  the bar's `<audio>` carries the tags as `data-` attributes, and the script
+  copies them into `navigator.mediaSession` on load and after every swap,
+  with next and previous pressing the bar's own buttons -- so the queue stays
+  the bar's URLs, and the last track offers no next because the button is not
+  there. Play, pause and the position are the element's own.
+
+  **It degrades by construction** like the others: without it the bar plays
+  exactly as before. What it does not fix is iOS, where every track is a new
+  element that may not start itself, so the lock screen shows the track and
+  the queue still stops at its end (#617).
+
 - **htmx only where it is genuinely required**, vendored and embedded like
   Bootstrap. Default to a plain form and a full page render. One page needs it
   so far: the file listing, which is paged by a cursor and extends itself as

@@ -66,6 +66,7 @@ func (h *handler) shell() []string {
 		htmxPrefix + "/htmx.min.js",
 		ownPrefix + "/copy.js" + build,
 		ownPrefix + "/dialog.js" + build,
+		ownPrefix + "/media.js" + build,
 		ownPrefix + "/register.js" + build,
 		ownPrefix + "/select.js" + build,
 		ownPrefix + "/favicon.svg" + build,

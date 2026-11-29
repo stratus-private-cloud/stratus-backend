@@ -26,12 +26,18 @@ import (
 // swapped is. Desktop browsers and Android let one start itself once the page
 // has been touched; iOS does not, and a phone with the screen off is no place
 // for a chain of requests either. That is what a Subsonic client is for.
+//
+// The audio carries the track's tags for media.js, which tells the system
+// what is playing so a lock screen, a notification or a headset can show and
+// skip it (#618); its next and previous are these buttons pressed.
 const trackParam = "track"
 
 // barView is the track the bar is playing, and where it goes next.
 type barView struct {
 	Title, Artist string
-	// Album is the album's page, and Cover its picture.
+	// AlbumName is the tag, for the system's media controls; Album is the
+	// album's page, and Cover its picture.
+	AlbumName    string
 	Album, Cover string
 	Src          string
 	Scrobble     string
@@ -65,7 +71,7 @@ func (h *handler) bar(w http.ResponseWriter, r *http.Request, user string, tree 
 	if n <= len(tracks) {
 		t := tracks[n-1]
 		b := &barView{
-			Title: music.Title(t), Artist: t.Media.Artist,
+			Title: music.Title(t), Artist: t.Media.Artist, AlbumName: t.Media.Album,
 			Src: srcs[n-1], Scrobble: scrobbleURL(t.File.ID),
 			Next: playHref(queue, n+1),
 		}

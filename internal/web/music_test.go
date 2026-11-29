@@ -102,7 +102,7 @@ func TestAnAlbumCanBeOpenedAndPlayed(t *testing.T) {
 		`href="/music/AC_DC/High%20Voltage/01.flac"`,
 		`hx-get="/music/AC_DC/High%20Voltage/?track=1"`,
 		`hx-get="/music/AC_DC/High%20Voltage/?track=2"`,
-		`id="player"`, `hx-history-elt`,
+		`id="player"`, `hx-history-elt`, "/static/stratus/media.js?v=",
 		"It's a Long Way", "02.flac", "5:01", "9:11", "Rock", "★★★★☆", "3 plays",
 	} {
 		if !strings.Contains(album, want) {
@@ -132,6 +132,9 @@ func TestThePlayerBarWalksTheAlbum(t *testing.T) {
 		`hx-get="/music/AC_DC/High%20Voltage/?track=2" hx-trigger="ended"`,
 		`hx-get="/rest/scrobble?c=stratus-web&id=tr-` + strconv.FormatInt(one.ID, 10) + `&submission=true" hx-trigger="ended from:previous audio"`,
 		`src="/music/AC_DC/High%20Voltage/?cover=300&file=` + strconv.FormatInt(one.ID, 10) + `"`, `href="/music/AC_DC/High%20Voltage/"`, `aria-label="Next"`,
+		// What media.js tells the system, off the audio.
+		`data-title="It's a Long Way"`, `data-artist="AC/DC"`, `data-album="High Voltage"`,
+		`data-artwork="/music/AC_DC/High%20Voltage/?cover=300&file=` + strconv.FormatInt(one.ID, 10) + `"`,
 	} {
 		if !strings.Contains(first, want) {
 			t.Errorf("the first bar has no %q:\n%s", want, first)
