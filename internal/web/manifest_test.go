@@ -21,6 +21,10 @@ type readManifest struct {
 	LaunchHandler   struct {
 		ClientMode string `json:"client_mode"`
 	} `json:"launch_handler"`
+	PreferRelatedApplications bool `json:"prefer_related_applications"`
+	RelatedApplications       []struct {
+		Platform, URL, ID string
+	} `json:"related_applications"`
 	Icons []struct {
 		Src     string `json:"src"`
 		Sizes   string `json:"sizes"`
@@ -179,6 +183,12 @@ func TestWhatAnInstallerIsTold(t *testing.T) {
 	}
 	if len(m.DisplayOverride) == 0 || m.DisplayOverride[0] != "standalone" {
 		t.Errorf("display_override = %v, want the mode this UI is laid out for first", m.DisplayOverride)
+	}
+	// An Android phone is offered the app, which is the one that backs up.
+	if !m.PreferRelatedApplications || len(m.RelatedApplications) != 1 ||
+		m.RelatedApplications[0].Platform != "play" || m.RelatedApplications[0].ID != "dev.stratus.app" {
+		t.Errorf("related applications = %v %+v, want stratus-app on Play, preferred",
+			m.PreferRelatedApplications, m.RelatedApplications)
 	}
 	if m.DisplayOverride[0] != m.Display {
 		t.Errorf("display_override starts at %q and display is %q, which are two answers to one question",

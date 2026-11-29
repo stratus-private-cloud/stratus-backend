@@ -31,6 +31,7 @@ func TestTheConnectPageHandsThePhoneOver(t *testing.T) {
 		`href="/connect/stratus.mobileconfig"`,
 		`href="davx5://` + username + `@cloud.example:8443/"`,
 		"https://cloud.example:8443/",
+		`href="https://play.google.com/store/apps/details?id=dev.stratus.app"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page does not carry %q", want)
