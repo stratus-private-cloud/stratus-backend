@@ -412,16 +412,24 @@ Hard constraints, in the same spirit as the rest of the project:
   the app is open -- goes to the window that is already there.
 
   **`display_override` is the one with an argument behind it, and the argument
-  is the order.** A browser takes the first mode it supports, so `standalone`
-  comes first because that is the window this UI is laid out for;
-  `window-controls-overlay` and `tabbed` are behind it, declared rather than
-  used. Honouring the first would mean reading `env(titlebar-area-*)` from a
-  stylesheet, because the overlay hands the title bar's strip to the page and
-  the right-hand end of that strip is exactly where this bar keeps its menus --
+  is the order.** A browser takes the first mode it supports. **`tabbed` is
+  first** (#TABS), and that conversation was had: its tab strip is the
+  browser's to draw, so the page is laid out exactly as in `standalone`, which
+  comes next and is what every browser without tabs gets -- only Chrome has
+  them, on ChromeOS and behind a flag on a desktop. What it buys is a track
+  playing in one tab while another browses, since leaving the music library
+  stops the bar. `tab_strip` opens `/files/` in a new tab and pins no home
+  tab, because the root redirects and a home tab scoped to it would push every
+  link out into a tab of its own. `launch_handler` stays `navigate-existing`,
+  so a launch reuses the tab it lands in rather than adding one.
+  `window-controls-overlay` is behind both, declared rather than used:
+  honouring it would mean reading `env(titlebar-area-*)` from a stylesheet,
+  because the overlay hands the title bar's strip to the page and the
+  right-hand end of that strip is exactly where this bar keeps its menus --
   and a stylesheet of our own is the constraint at the top of this section.
-  Moving either in front of `standalone` is a layout change and a conversation,
-  not a line in a manifest, and `TestWhatAnInstallerIsTold` fails if somebody
-  does it without one.
+  Moving it forward is a layout change and a conversation, not a line in a
+  manifest, and `TestWhatAnInstallerIsTold` fails if somebody does it without
+  one.
 
   **And it names the four libraries as shortcuts** (#311) -- the bar's own
   Gallery menu said a second time where a launcher can read it, which is a

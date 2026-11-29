@@ -1107,7 +1107,9 @@ extracted describes bytes that are gone.
 
 **It installs**, and then it is an app: the Stratus mark, the name, no address
 bar. Holding the icon down — or right-clicking it on a desktop — offers the
-four libraries, which is the same menu the bar carries. **On Android, Chrome
+four libraries, which is the same menu the bar carries. Where Chrome opens an
+installed app in tabs — ChromeOS, and a desktop with the flag — it opens this
+one that way, so music can play in one tab while another browses. **On Android, Chrome
 offers the Stratus app from Google Play instead**, because that is the one that
 backs the camera roll up; the manifest names it as the app to prefer, and
 *Connect a device* links it too. A desktop installs these pages as before.

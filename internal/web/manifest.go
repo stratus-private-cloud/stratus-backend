@@ -145,6 +145,15 @@ const (
 	androidApp   = "https://play.google.com/store/apps/details?id=" + androidAppID
 )
 
+// manifestTabStrip is what a tabbed window's new tab opens.
+type manifestTabStrip struct {
+	NewTabButton manifestNewTab `json:"new_tab_button"`
+}
+
+type manifestNewTab struct {
+	URL string `json:"url"`
+}
+
 type webManifest struct {
 	ID              string              `json:"id"`
 	Name            string              `json:"name"`
@@ -156,6 +165,7 @@ type webManifest struct {
 	Scope           string              `json:"scope"`
 	Display         string              `json:"display"`
 	DisplayOverride []string            `json:"display_override"`
+	TabStrip        manifestTabStrip    `json:"tab_strip"`
 	Orientation     string              `json:"orientation"`
 	Categories      []string            `json:"categories"`
 	ThemeColor      string              `json:"theme_color"`
@@ -210,16 +220,21 @@ func (h *handler) manifest(w http.ResponseWriter, _ *http.Request) {
 		Scope:    "/",
 		Display:  "standalone",
 		// **The order is the decision in here, not the list.** A browser takes
-		// the first mode it supports, so `standalone` first means the window
-		// this UI is laid out for -- and the two behind it are declared rather
-		// than used. `window-controls-overlay` hands the title bar's strip to
-		// the page, and the right-hand end of that strip is where the system's
-		// own buttons sit *and* where this bar keeps its menus; honouring it
-		// means reading `env(titlebar-area-*)` from a stylesheet this project
-		// does not have (see CLAUDE.md). `tabbed` is the same shape of
-		// promise. Moving either in front of `standalone` is a layout change
-		// and a conversation, not a line in a manifest.
-		DisplayOverride: []string{"standalone", "window-controls-overlay", "tabbed", "browser"},
+		// the first mode it supports. `tabbed` first (#TABS), because its tab
+		// strip is the browser's to draw and the page is laid out exactly as in
+		// `standalone`, which is what every browser without it gets -- and a
+		// track can play in one tab while another browses. Behind them,
+		// declared rather than used, `window-controls-overlay`: it hands the
+		// title bar's strip to the page, and the right-hand end of that strip
+		// is where the system's own buttons sit *and* where this bar keeps its
+		// menus; honouring it means reading `env(titlebar-area-*)` from a
+		// stylesheet this project does not have (see CLAUDE.md). Moving it
+		// forward is a layout change and a conversation, not a line in a
+		// manifest.
+		DisplayOverride: []string{"tabbed", "standalone", "window-controls-overlay", "browser"},
+		// No home tab: the root redirects, so a home tab pinned to it would
+		// send every link out into a tab of its own.
+		TabStrip: manifestTabStrip{NewTabButton: manifestNewTab{URL: "/files/"}},
 		// It is a file browser: it reads both ways round and claims neither.
 		Orientation: "any",
 		// From the registry the specification keeps. What this is, in the words
