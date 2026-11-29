@@ -8,9 +8,10 @@
         <input class="form-control font-monospace" id="link" type="text"
                value="{{.Link}}" readonly autofocus>
         {{/* Hidden until the script shows it, so a browser with no JavaScript
-             gets the field alone rather than a button that does nothing. */}}
+             gets the field alone rather than a button that does nothing. The
+             script makes it Share where the system has a share sheet. */}}
         <button class="btn btn-outline-secondary d-none" type="button"
-                data-copies="link">Copy</button>
+                data-copies="link" data-title="{{.Name}}">Copy</button>
       </div>
 
       <p class="text-body-secondary small mt-3 mb-0">

@@ -201,7 +201,13 @@ Hard constraints, in the same spirit as the rest of the project:
   `internal/web/static/stratus/copy.js` is a file rather than three characters
   in the markup.
 
-  Twenty lines, no build, no library. **It degrades by construction**: the
+  **It shares first and copies second** (#619): where the browser has
+  `navigator.share` the button is Share and opens the system's sheet, with
+  the file's name as the title, and copying is what is left for a browser
+  without one or a sheet that would not open. Closing the sheet is an answer
+  and copies nothing.
+
+  Fifty lines, no build, no library. **It degrades by construction**: the
   button ships with `d-none` and the script is what removes it, so a browser
   with no JavaScript shows the field alone, which is what the page was before.
   Its URL carries the build version as a query, since it has no version of its

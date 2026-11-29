@@ -91,7 +91,7 @@ func TestTheSharePageOffersToCopy(t *testing.T) {
 	write(t, s, "holiday.txt", "the whole film")
 
 	body := post(t, h, "/share/holiday.txt", url.Values{"life": {"7d"}}, signIn(t, h)).Body.String()
-	if !strings.Contains(body, `data-copies="link"`) {
+	if !strings.Contains(body, `data-copies="link" data-title="holiday.txt"`) {
 		t.Errorf("no copy button: %s", body)
 	}
 	if !strings.Contains(body, `class="btn btn-outline-secondary d-none"`) {
