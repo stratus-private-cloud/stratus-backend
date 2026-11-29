@@ -54,6 +54,7 @@
              -- every track change left one sounding. The span finds it as
              the audio before it instead. */}}
         <audio class="w-100 d-block" controls autoplay src="{{.Src}}"
+          data-title="{{.Title}}" data-artist="{{.Artist}}" data-album="{{.AlbumName}}"{{if .Cover}} data-artwork="{{.Cover}}"{{end}}
           hx-get="{{.Next}}" hx-trigger="ended" hx-target="#player" hx-swap="outerHTML"></audio>
         <span hidden hx-get="{{.Scrobble}}" hx-trigger="ended from:previous audio" hx-swap="none"></span>
       </div>

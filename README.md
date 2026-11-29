@@ -1347,6 +1347,10 @@ Subsonic client does, to `/rest/`, with the session as its credential.
 - **The bar keeps playing while you move around the library** -- artists,
   albums, playlists -- and stops when you leave it for anything else, which is
   an ordinary page load.
+- **The system knows what is playing**: the title, the artist and the cover
+  are on Android's notification and lock screen and in a desktop browser's
+  media controls, and next and previous work from there, from a headset and
+  from a keyboard's media keys.
 - **On iOS it plays one track at a time**: Safari will not let the next one
   start itself, and nothing in a browser plays on with the screen locked. A
   Subsonic client is the answer there.
