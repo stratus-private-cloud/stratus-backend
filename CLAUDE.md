@@ -201,7 +201,7 @@ Hard constraints, in the same spirit as the rest of the project:
   `internal/web/static/stratus/copy.js` is a file rather than three characters
   in the markup.
 
-  **It shares first and copies second** (#SHARE): where the browser has
+  **It shares first and copies second** (#619): where the browser has
   `navigator.share` the button is Share and opens the system's sheet, with
   the file's name as the title, and copying is what is left for a browser
   without one or a sheet that would not open. Closing the sheet is an answer
