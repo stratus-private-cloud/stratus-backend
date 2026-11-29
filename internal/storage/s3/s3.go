@@ -339,7 +339,7 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 	// S3 answers 204 whether or not the key was there, which is the idempotence
 	// the port promises; the check below is for stores that are less faithful.
 	if err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{}); err != nil && !isNotFound(err) {
-		return fmt.Errorf("delete %q: %w", key, err)
+		return fmt.Errorf("delete %q: %w", key, mapErr(key, err))
 	}
 	return nil
 }
@@ -374,7 +374,7 @@ func (s *Store) List(ctx context.Context, prefix string) iter.Seq2[storage.Objec
 		opts := minio.ListObjectsOptions{Prefix: prefix, Recursive: true}
 		for oi := range s.client.ListObjects(listCtx, s.bucket, opts) {
 			if oi.Err != nil {
-				yield(storage.ObjectInfo{}, fmt.Errorf("list %q: %w", prefix, oi.Err))
+				yield(storage.ObjectInfo{}, fmt.Errorf("list %q: %w", prefix, mapErr(prefix, oi.Err)))
 				return
 			}
 			// A tail is bytes of an upload in flight, which no listing shows.
@@ -392,13 +392,27 @@ func objectInfo(key string, oi minio.ObjectInfo) storage.ObjectInfo {
 	return storage.ObjectInfo{Key: key, Size: oi.Size, ModTime: oi.LastModified}
 }
 
-// mapErr turns "no such object" into the port's sentinel and leaves every other
-// failure alone, chain included.
+// mapErr turns "no such object" and "not now" into the port's sentinels and
+// leaves every other failure alone, chain included.
 func mapErr(key string, err error) error {
-	if isNotFound(err) {
+	switch {
+	case isNotFound(err):
 		return fmt.Errorf("%w: %q", storage.ErrNotFound, key)
+	case isUnavailable(err):
+		return fmt.Errorf("%w: %w", storage.ErrUnavailable, err)
 	}
 	return err
+}
+
+// isUnavailable is the store asking to be asked later. minio-go has already
+// retried it by the time it is an error here, so what is left is an outage:
+// B2 answers "Service unavailable" for minutes at a time (#609).
+func isUnavailable(err error) bool {
+	var resp minio.ErrorResponse
+	if !errors.As(err, &resp) {
+		return false
+	}
+	return resp.StatusCode == http.StatusServiceUnavailable || resp.Code == "SlowDown" || resp.Code == "ServiceUnavailable"
 }
 
 // isNotFound covers both spellings: NoSuchKey from a GET, NotFound from a HEAD,
@@ -533,7 +547,7 @@ func (s *Store) flush(ctx context.Context, key, id string, next int, uploaded in
 		}
 	} else if _, err = s.client.PutObject(ctx, s.bucket, tailKey(id, next), bytes.NewReader(held), int64(len(held)),
 		minio.PutObjectOptions{}); err != nil {
-		err = fmt.Errorf("s3: keep the tail of %q: %w", key, err)
+		err = fmt.Errorf("s3: keep the tail of %q: %w", key, mapErr(key, err))
 	}
 	if err != nil {
 		return uploaded + int64(kept), errors.Join(rerr, err)
@@ -619,7 +633,7 @@ func (s *Store) CompleteUpload(ctx context.Context, key, id string) (storage.Obj
 		part, perr := s.core.PutObjectPart(ctx, s.bucket, key, id, next, bytes.NewReader(buf), size,
 			minio.PutObjectPartOptions{DisableContentSha256: true})
 		if perr != nil {
-			return storage.ObjectInfo{}, fmt.Errorf("s3: upload the last part of %q: %w", key, perr)
+			return storage.ObjectInfo{}, fmt.Errorf("s3: upload the last part of %q: %w", key, mapErr(key, perr))
 		}
 		parts = append(parts, minio.CompletePart{PartNumber: part.PartNumber, ETag: part.ETag})
 	}
@@ -637,7 +651,7 @@ func (s *Store) AbortUpload(ctx context.Context, key, id string) error {
 		return err
 	}
 	if err := s.core.AbortMultipartUpload(ctx, s.bucket, key, id); err != nil && !isNotFound(err) {
-		return fmt.Errorf("s3: abort the upload of %q: %w", key, err)
+		return fmt.Errorf("s3: abort the upload of %q: %w", key, mapErr(key, err))
 	}
 	s.dropTails(ctx, id)
 	return nil
@@ -673,7 +687,7 @@ func (s *Store) tailSize(ctx context.Context, id string, next int) (int64, error
 		return 0, nil
 	}
 	if err != nil {
-		return 0, err
+		return 0, mapErr(tailKey(id, next), err)
 	}
 	return oi.Size, nil
 }
@@ -683,7 +697,7 @@ func (s *Store) tailSize(ctx context.Context, id string, next int) (int64, error
 func (s *Store) readTail(ctx context.Context, id string, next int, buf []byte) (int, error) {
 	obj, err := s.client.GetObject(ctx, s.bucket, tailKey(id, next), minio.GetObjectOptions{})
 	if err != nil {
-		return 0, err
+		return 0, mapErr(tailKey(id, next), err)
 	}
 	defer func() { _ = obj.Close() }()
 
@@ -692,7 +706,7 @@ func (s *Store) readTail(ctx context.Context, id string, next int, buf []byte) (
 	case isNotFound(err):
 		return 0, nil
 	case err != nil && !errors.Is(err, io.EOF):
-		return 0, err
+		return 0, mapErr(tailKey(id, next), err)
 	case n >= minPartSize:
 		// A tail is under a part by construction, so one this size is not
 		// something this backend wrote, and counting it would promise bytes

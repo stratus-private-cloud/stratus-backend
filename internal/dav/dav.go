@@ -71,6 +71,7 @@ func Handler(prefix string, service *files.Service, index Index) http.Handler {
 	guarded := fs.enforceLocks(dav)
 
 	return http.StripPrefix(prefix, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w = retryLater{w}
 		// A PROPFIND over the whole tree is refused before the library sees it,
 		// with the precondition the RFC has for saying so. See depth.go.
 		if refuseInfiniteDepth(w, r) {
@@ -497,6 +498,11 @@ func mapErr(ctx context.Context, err error) error {
 		return webdav.NewHTTPError(http.StatusBadRequest, err)
 	case errors.Is(err, storage.ErrInvalidRange):
 		return webdav.NewHTTPError(http.StatusRequestedRangeNotSatisfiable, err)
+	// The store's outage rather than this server's fault (#609). The
+	// Retry-After goes on in Handler, since an error has no headers.
+	case errors.Is(err, storage.ErrUnavailable):
+		slog.WarnContext(ctx, "dav: request failed", "err", err)
+		return webdav.NewHTTPError(http.StatusServiceUnavailable, err)
 	case errors.Is(err, files.ErrNoSpace):
 		// RFC 4918 9.8.5 has this one for a copy with nowhere to land, and it
 		// is the answer a client can act on rather than retry.
@@ -506,5 +512,26 @@ func mapErr(ctx context.Context, err error) error {
 			slog.ErrorContext(ctx, "dav: request failed", "err", err)
 		}
 		return fmt.Errorf("dav: %w", err)
+	}
+}
+
+// retryLater puts a Retry-After on a 503 that has none, which is the one
+// mapErr returns for a store that is down: go-webdav writes an error's status
+// and has nowhere to put a header (#609).
+type retryLater struct{ http.ResponseWriter }
+
+func (w retryLater) WriteHeader(code int) {
+	if code == http.StatusServiceUnavailable && w.Header().Get("Retry-After") == "" {
+		w.Header().Set("Retry-After", storage.RetryAfter)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap lets http.ResponseController reach the connection underneath.
+func (w retryLater) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w retryLater) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
 	}
 }

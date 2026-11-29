@@ -3,6 +3,7 @@ package storagetest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"slices"
@@ -41,7 +42,8 @@ var storageMethods = []string{
 // through.
 type Failing struct {
 	storage.Storage
-	on string
+	on   string
+	also error
 }
 
 // FailOn wraps real so that method returns ErrInjected.
@@ -53,11 +55,21 @@ func FailOn(t *testing.T, real storage.Storage, method string) *Failing {
 	return &Failing{Storage: real, on: method}
 }
 
+// As makes the failure also be err, for a caller that classifies it: a store
+// that is down is ErrInjected and storage.ErrUnavailable at once.
+func (f *Failing) As(err error) *Failing {
+	f.also = err
+	return f
+}
+
 func (f *Failing) fails(method string) error {
-	if f.on == method {
-		return ErrInjected
+	switch {
+	case f.on != method:
+		return nil
+	case f.also != nil:
+		return fmt.Errorf("%w: %w", ErrInjected, f.also)
 	}
-	return nil
+	return ErrInjected
 }
 
 // Put implements storage.Storage.

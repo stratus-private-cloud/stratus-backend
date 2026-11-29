@@ -8,6 +8,7 @@ import (
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/config"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files"
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 	"github.com/stratus-private-cloud/stratus-backend/internal/web"
 )
 
@@ -64,7 +65,7 @@ func (a *App) backUpIfDue(ctx context.Context, deps Deps) bool {
 		case errors.Is(err, context.Canceled):
 			return false
 		case err != nil:
-			slog.Error("listing the database backups", "err", err)
+			slog.Log(ctx, levelOf(err), "listing the database backups", "err", err)
 			a.backedUp.Store(&web.Backup{Dir: dir, Err: err.Error()})
 			return true
 		}
@@ -84,13 +85,13 @@ func (a *App) backUpIfDue(ctx context.Context, deps Deps) bool {
 		return false
 	case err != nil && done.Key == "":
 		// Nothing landed: the newest is still the one before.
-		slog.Error("backing up the database", "err", err)
+		slog.Log(ctx, levelOf(err), "backing up the database", "err", err)
 		failedBackup := *last
 		failedBackup.Err = err.Error()
 		a.backedUp.Store(&failedBackup)
 	case err != nil:
 		// It landed and an old one would not go, which costs room.
-		slog.Error("dropping an old database backup", "err", err)
+		slog.Log(ctx, levelOf(err), "dropping an old database backup", "err", err)
 		a.backedUp.Store(&web.Backup{Dir: dir, At: done.At, Size: done.Size, Err: err.Error()})
 	default:
 		slog.Info("backed up the database", "path", done.Path, "bytes", done.Size, "kept", files.BackupsKept)
@@ -106,4 +107,13 @@ func (a *App) lastBackup() web.Backup {
 		return *b
 	}
 	return web.Backup{}
+}
+
+// levelOf is warn for a store that is down, which the next tick tries again
+// without anybody doing anything, and error for the rest (#609).
+func levelOf(err error) slog.Level {
+	if errors.Is(err, storage.ErrUnavailable) {
+		return slog.LevelWarn
+	}
+	return slog.LevelError
 }

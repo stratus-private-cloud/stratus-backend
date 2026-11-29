@@ -1,6 +1,7 @@
 package s3
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
 // TestAPutSurvivesOneInternalError is STRATUS-BACKEND-5: B2 answers a PUT with
@@ -61,5 +64,39 @@ func TestAPutSurvivesOneInternalError(t *testing.T) {
 	}
 	if n := puts.Load(); n != 2 {
 		t.Errorf("PUTs = %d, want 2", n)
+	}
+}
+
+// TestAStoreThatStaysDownIsUnavailable is #609 from the client's side: B2
+// answering 503 past every retry has to reach the port as ErrUnavailable, and
+// a HEAD has no body to carry a code in, so the status is what decides.
+func TestAStoreThatStaysDownIsUnavailable(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		if r.Method != http.MethodHead {
+			_, _ = io.WriteString(w, `<Error><Code>ServiceUnavailable</Code><Message>Service unavailable</Message></Error>`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	u, _ := url.Parse(srv.URL)
+	client, err := minio.New(u.Host, &minio.Options{
+		Creds:      credentials.NewStaticV4("k", "s", ""),
+		Region:     "us-east-1",
+		MaxRetries: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &Store{client: client, core: minio.Core{Client: client}, bucket: "bucket", partSize: defaultPartSize}
+
+	if _, err := store.Put(t.Context(), "a/b", strings.NewReader("x"), 1); !errors.Is(err, storage.ErrUnavailable) {
+		t.Errorf("Put = %v, want ErrUnavailable", err)
+	}
+	if _, err := store.Stat(t.Context(), "a/b"); !errors.Is(err, storage.ErrUnavailable) {
+		t.Errorf("Stat = %v, want ErrUnavailable", err)
 	}
 }

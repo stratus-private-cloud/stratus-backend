@@ -1239,6 +1239,16 @@ the body is read into a buffer of exactly its size first; above one each part
 is already buffered and retried by the client. The cost is the same bound as
 an unknown length, a part per `PUT` in flight.
 
+**What is left after those retries is the store's outage, and it says so**
+(#609). A `503` or `SlowDown` that minio-go gave up on becomes
+`storage.ErrUnavailable`, chain kept, and every adapter answers it with `503`
+and `Retry-After: 30` -- tus and the web UI in their own error mapping, WebDAV
+through a wrapper on the writer, since go-webdav has nowhere to put a header
+on an error -- logged at warn, and the database backup waits for its next tick
+at warn too. B2 answering "Service unavailable" three times in one month was
+three Sentry issues and three clients told the server was broken, about
+somebody else's minutes of downtime. The disk backend never returns it.
+
 The tail is written even when the connection has gone -- under a context of its
 own, since the request's is cancelled -- because **what is read is kept** unless
 the store refuses it. The conformance suite holds every backend to that, and
