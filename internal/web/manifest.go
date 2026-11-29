@@ -220,7 +220,7 @@ func (h *handler) manifest(w http.ResponseWriter, _ *http.Request) {
 		Scope:    "/",
 		Display:  "standalone",
 		// **The order is the decision in here, not the list.** A browser takes
-		// the first mode it supports. `tabbed` first (#TABS), because its tab
+		// the first mode it supports. `tabbed` first (#621), because its tab
 		// strip is the browser's to draw and the page is laid out exactly as in
 		// `standalone`, which is what every browser without it gets -- and a
 		// track can play in one tab while another browses. Behind them,

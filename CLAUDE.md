@@ -413,7 +413,7 @@ Hard constraints, in the same spirit as the rest of the project:
 
   **`display_override` is the one with an argument behind it, and the argument
   is the order.** A browser takes the first mode it supports. **`tabbed` is
-  first** (#TABS), and that conversation was had: its tab strip is the
+  first** (#621), and that conversation was had: its tab strip is the
   browser's to draw, so the page is laid out exactly as in `standalone`, which
   comes next and is what every browser without tabs gets -- only Chrome has
   them, on ChromeOS and behind a flag on a desktop. What it buys is a track
