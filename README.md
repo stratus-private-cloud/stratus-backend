@@ -1487,8 +1487,10 @@ and not a file.
 
 What comes back is the whole address, built from the name this server was
 reached at — so if a proxy in front does not pass that on, the link will say
-the wrong one and you can see that it does. There is a button to copy it, and
-without JavaScript the field is still there to copy by hand.
+the wrong one and you can see that it does. Beside it is a button that opens
+the system's share sheet where the browser has one — on a phone, and in Chrome,
+Edge and Safari on a desktop — and copies the link where it does not; without
+JavaScript the field is still there to copy by hand.
 
 A link can be given a life of a day, a week, a month, or none — which lasts
 until the password changes. Making one needs an account; opening one does not.
