@@ -219,7 +219,7 @@ func (h *handler) statesOf(ctx context.Context, where string, children []db.File
 
 	states, err := h.indexing.Index.MediaStates(ctx, ids)
 	if err != nil {
-		slog.Error("reading what is indexed", "path", where, "err", err)
+		slog.ErrorContext(ctx, "reading what is indexed", "path", where, "err", err)
 		return nil
 	}
 

@@ -189,3 +189,63 @@ func TestAPanicIsReportedFromWhereItHappened(t *testing.T) {
 }
 
 func explode() { panic("boom") }
+
+// A request whose handler logged why it failed is one event, not two, and the
+// event is the handler's.
+func TestARequestIsReportedOnce(t *testing.T) {
+	t.Parallel()
+	log, tr, buf := newLogger(t, slog.LevelInfo)
+	ctx := Request(context.Background())
+
+	log.ErrorContext(ctx, "web: cannot make a segment", "err", errors.New("no decoder"))
+	log.ErrorContext(Summary(ctx), "request", "method", "GET", "path", "/files/a/b.mov", "status", 500)
+
+	sent := tr.sent()
+	if len(sent) != 1 || sent[0].Exception[0].Type != "web: cannot make a segment" {
+		t.Fatalf("sent %d events, want the handler's alone", len(sent))
+	}
+	if !strings.Contains(buf.String(), `"msg":"request"`) {
+		t.Error("the request line was not logged")
+	}
+}
+
+// A 500 nobody logged a reason for has only its summary, which then says what
+// was asked rather than "request", and groups by that rather than by a stack
+// every request shares.
+func TestASilentFailureIsReportedByItsSummary(t *testing.T) {
+	t.Parallel()
+	log, tr, _ := newLogger(t, slog.LevelInfo)
+
+	log.ErrorContext(Summary(Request(context.Background())), "request",
+		"method", "GET", "path", "/files/2004/holiday.mov", "status", 500)
+	// The next request is its own: what the first reported says nothing of it.
+	log.ErrorContext(Summary(Request(context.Background())), "request",
+		"method", "PROPFIND", "path", "/", "status", 500)
+
+	sent := tr.sent()
+	if len(sent) != 2 {
+		t.Fatalf("sent %d events, want 2", len(sent))
+	}
+	if ex := sent[0].Exception[0]; ex.Type != "500 GET /files" || len(sent[0].Fingerprint) != 1 || sent[0].Fingerprint[0] != "500 GET /files" {
+		t.Errorf("titled %q, grouped by %v", ex.Type, sent[0].Fingerprint)
+	}
+	if ex := sent[1].Exception[0]; ex.Type != "500 PROPFIND /" {
+		t.Errorf("titled %q", ex.Type)
+	}
+}
+
+// An error the client's hang-up explains does not count as the report, so a
+// real one after it still is.
+func TestAnAbandonedErrorDoesNotStandForTheRequest(t *testing.T) {
+	t.Parallel()
+	log, tr, _ := newLogger(t, slog.LevelInfo)
+	ctx, cancel := context.WithCancel(Request(context.Background()))
+	cancel()
+
+	log.ErrorContext(ctx, "listing", "err", ctx.Err())
+	log.ErrorContext(Summary(ctx), "request", "method", "GET", "path", "/x", "status", 500)
+
+	if n := len(tr.sent()); n != 1 {
+		t.Errorf("sent %d events, want the summary", n)
+	}
+}
