@@ -75,9 +75,19 @@ const (
 	encodeAudio   = 192_000
 )
 
+// decodable is the pictures the ffmpeg in this image decodes, by the name the
+// indexer writes: the video half of --enable-decoder in build/ffmpeg/Dockerfile,
+// which TestDecodableMirrorsTheRecipe holds this to. A re-encode offered for
+// anything else is a 500 on every segment, which is what a camera's Motion
+// JPEG was until the recipe learned it, and what AV1 would still be.
+var decodable = map[string]bool{
+	"hevc": true, "h264": true, "vp8": true, "vp9": true, "mpeg2video": true,
+	"mpeg4": true, "msmpeg4v3": true, "vc1": true, "wmv3": true, "mjpeg": true,
+}
+
 // EncodeFor decides what a film's re-encode is, or that it has none.
 func EncodeFor(m db.Media) (Encode, error) {
-	if m.Kind != db.KindVideo || m.Width <= 0 || m.Height <= 0 || m.DurationMS <= 0 || m.DoViProfile == 5 {
+	if m.Kind != db.KindVideo || m.Width <= 0 || m.Height <= 0 || m.DurationMS <= 0 || m.DoViProfile == 5 || !decodable[m.Codec] {
 		return Encode{}, ErrNoEncode
 	}
 	e := Encode{

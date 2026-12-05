@@ -41,11 +41,43 @@ func TestEncodeFor(t *testing.T) {
 		"a small film is not enlarged":      {film(func(m *db.Media) { m.Width, m.Height = 640, 480 }), Encode{Width: 640, Height: 480, CopyAudio: true}, true},
 		"Dolby Vision profile 5 is refused": {film(func(m *db.Media) { m.DoViProfile = 5 }), Encode{}, false},
 		"a film not read yet":               {film(func(m *db.Media) { m.Width = 0 }), Encode{}, false},
+		"a camera's Motion JPEG":            {film(func(m *db.Media) { m.Codec, m.Width, m.Height, m.AudioCodec = "mjpeg", 640, 480, "pcm_mulaw" }), Encode{Width: 640, Height: 480}, true},
+		"AV1, which this image cannot read": {film(func(m *db.Media) { m.Codec = "av1" }), Encode{}, false},
 		"a track is not a film":             {film(func(m *db.Media) { m.Kind = db.KindAudio }), Encode{}, false},
 	} {
 		got, err := EncodeFor(c.m)
 		if got != c.want || (err == nil) != c.ok {
 			t.Errorf("%s:\n got  %+v, %v\n want %+v", name, got, err, c.want)
+		}
+	}
+}
+
+// TestDecodableMirrorsTheRecipe: a codec named here and not built there is a
+// re-encode offered and then failed, segment by segment; one built and not
+// named is a film that could have played.
+func TestDecodableMirrorsTheRecipe(t *testing.T) {
+	t.Parallel()
+	const recipe = "../../../build/ffmpeg/Dockerfile"
+	body, err := os.ReadFile(recipe)
+	if err != nil {
+		t.Fatalf("reading %s: %v", recipe, err)
+	}
+	// The first --enable-decoder line is the pictures; the rest are sound.
+	const flag = "--enable-decoder="
+	_, rest, found := strings.Cut(string(body), flag)
+	if !found {
+		t.Fatalf("%s has no %s line", recipe, flag)
+	}
+	list, _, _ := strings.Cut(rest, " ")
+	built := strings.Split(list, ",")
+	for _, codec := range built {
+		if !decodable[codec] {
+			t.Errorf("the recipe builds %s and decodable does not name it", codec)
+		}
+	}
+	for codec := range decodable {
+		if !slices.Contains(built, codec) {
+			t.Errorf("decodable names %s and the recipe does not build it", codec)
 		}
 	}
 }
@@ -93,7 +125,7 @@ func TestEncodedSegmentsAndNames(t *testing.T) {
 func TestMasterPlaylistAndCodecs(t *testing.T) {
 	t.Parallel()
 	m := db.Media{Codec: "hevc", CodecProfile: "Main 10", Level: 150, Width: 3840, Height: 2160, Bitrate: 20_000_000, AudioCodec: "aac", Channels: 2}
-	e, _ := EncodeFor(db.Media{Kind: db.KindVideo, Width: 3840, Height: 2160, DurationMS: 1, AudioCodec: "aac"})
+	e, _ := EncodeFor(db.Media{Kind: db.KindVideo, Codec: "hevc", Width: 3840, Height: 2160, DurationMS: 1, AudioCodec: "aac"})
 	got := MasterPlaylist([]Variant{RemuxVariant(m, "?hls=copy.m3u8"), EncodeVariant(m, e, "?hls=h264.m3u8")})
 	want := "#EXTM3U\n#EXT-X-VERSION:3\n" +
 		"#EXT-X-STREAM-INF:BANDWIDTH=20000000,RESOLUTION=3840x2160,CODECS=\"hvc1.2.4.L150.B0,mp4a.40.2\"\n?hls=copy.m3u8\n" +

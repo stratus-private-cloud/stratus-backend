@@ -84,6 +84,11 @@ RUN curl -fsSL "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" | t
 #   webm             -> vp8 vp9
 #   mpg mpeg         -> mpeg2video
 #   avi              -> mpeg4 msmpeg4v3
+#   mov avi          -> mjpeg, which is every clip a digital camera made
+#                       before they recorded H.264, with sound as mu-law,
+#                       A-law, big-endian PCM or ADPCM. The whole of a family
+#                       archive's first decade, and a 500 on play until this
+#                       line was here.
 #   wmv              -> vc1 wmv3
 #   mts m2ts m2t     -> mpegts, which is AVCHD out of a camcorder and what a
 #                       set-top box records; the video inside is h264, or vc1
@@ -170,10 +175,11 @@ RUN ./configure \
       --pkg-config-flags=--static \
       --enable-network --enable-protocol=file,pipe,tcp,tls,http,https \
       --enable-demuxer=mov,matroska,avi,mpegps,mpegts,asf,mp3,flac,ogg,wav,aac \
-      --enable-decoder=hevc,h264,vp8,vp9,mpeg2video,mpeg4,msmpeg4v3,vc1,wmv3 \
+      --enable-decoder=hevc,h264,vp8,vp9,mpeg2video,mpeg4,msmpeg4v3,vc1,wmv3,mjpeg \
       --enable-decoder=mp3,mp3float,flac,aac,alac,vorbis,opus,wmav1,wmav2,wmapro \
       --enable-decoder=ac3,eac3,dca,truehd,mp2 \
       --enable-decoder=pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
+      --enable-decoder=pcm_s16be,pcm_mulaw,pcm_alaw,adpcm_ima_qt,adpcm_ima_wav,adpcm_ms \
       --enable-parser=h264,hevc,mpeg4video,vp8,vp9,mpegaudio,flac,aac,opus,vorbis \
       --enable-filter=scale,format,null,transpose,hflip,vflip,thumbnail \
       --enable-filter=aresample,aformat,anull \
@@ -201,35 +207,40 @@ COPY testdata/tiny.heic /src/tiny.heic
 # The names below are the decoders' own and not always the configure options':
 # --enable-decoder=msmpeg4v3 registers a decoder called msmpeg4. This check
 # caught that on its first run, which is the sort of thing it is for.
+#
+# grep counts rather than stopping at the first match: with -q it leaves while
+# ffmpeg is still writing, and under pipefail the broken pipe is a decoder
+# reported missing that is there. It happened once in a local build.
 RUN set -eu; \
-    for decoder in hevc h264 vp8 vp9 mpeg2video mpeg4 msmpeg4 vc1 wmv3; do \
-      ./ffmpeg -hide_banner -decoders 2>/dev/null | grep -qE "^ V[.A-Z]* +${decoder} " \
+    for decoder in hevc h264 vp8 vp9 mpeg2video mpeg4 msmpeg4 vc1 wmv3 mjpeg; do \
+      ./ffmpeg -hide_banner -decoders 2>/dev/null | grep -cE "^ V[.A-Z]* +${decoder} " >/dev/null \
         || { echo "the ${decoder} decoder is not in this build"; exit 1; }; \
     done; \
     for filter in scale transpose hflip vflip thumbnail zscale tonemap; do \
-      ./ffmpeg -hide_banner -filters 2>/dev/null | grep -qE " ${filter} " \
+      ./ffmpeg -hide_banner -filters 2>/dev/null | grep -cE " ${filter} " >/dev/null \
         || { echo "the ${filter} filter is not in this build"; exit 1; }; \
     done; \
-    for decoder in mp3float flac aac alac vorbis opus wmav2 wmapro pcm_s16le pcm_s24le ac3 eac3 dca truehd mp2; do \
-      ./ffmpeg -hide_banner -decoders 2>/dev/null | grep -qE "^ A[.A-Z]* +${decoder} " \
+    for decoder in mp3float flac aac alac vorbis opus wmav2 wmapro pcm_s16le pcm_s24le ac3 eac3 dca truehd mp2 \
+        pcm_s16be pcm_mulaw pcm_alaw adpcm_ima_qt adpcm_ima_wav adpcm_ms; do \
+      ./ffmpeg -hide_banner -decoders 2>/dev/null | grep -cE "^ A[.A-Z]* +${decoder} " >/dev/null \
         || { echo "the ${decoder} decoder is not in this build"; exit 1; }; \
     done; \
-    ./ffmpeg -hide_banner -encoders 2>/dev/null | grep -qE "^ V[.A-Z]* +libx264 " \
+    ./ffmpeg -hide_banner -encoders 2>/dev/null | grep -cE "^ V[.A-Z]* +libx264 " >/dev/null \
       || { echo "the libx264 encoder is not in this build"; exit 1; }; \
     for encoder in aac flac libmp3lame libopus; do \
-      ./ffmpeg -hide_banner -encoders 2>/dev/null | grep -qE "^ A[.A-Z]* +${encoder} " \
+      ./ffmpeg -hide_banner -encoders 2>/dev/null | grep -cE "^ A[.A-Z]* +${encoder} " >/dev/null \
         || { echo "the ${encoder} encoder is not in this build"; exit 1; }; \
     done; \
     for muxer in rawvideo mp3 adts ogg opus flac ipod mpegts; do \
-      ./ffmpeg -hide_banner -muxers 2>/dev/null | grep -qE " ${muxer} " \
+      ./ffmpeg -hide_banner -muxers 2>/dev/null | grep -cE " ${muxer} " >/dev/null \
         || { echo "the ${muxer} muxer is not in this build"; exit 1; }; \
     done; \
     for protocol in http https; do \
-      ./ffmpeg -hide_banner -protocols 2>/dev/null | sed -n '/^Input:/,/^Output:/p' | grep -qx " *${protocol}" \
+      ./ffmpeg -hide_banner -protocols 2>/dev/null | sed -n '/^Input:/,/^Output:/p' | grep -cx " *${protocol}" >/dev/null \
         || { echo "the ${protocol} protocol is not in this build"; exit 1; }; \
     done; \
     for demuxer in "mov,mp4" "matroska,webm" "avi" "mpegts" "mp3" "flac" "ogg" "wav" "aac"; do \
-      ./ffmpeg -hide_banner -demuxers 2>/dev/null | grep -qE " ${demuxer}" \
+      ./ffmpeg -hide_banner -demuxers 2>/dev/null | grep -cE " ${demuxer}" >/dev/null \
         || { echo "the ${demuxer} demuxer is not in this build"; exit 1; }; \
     done
 
@@ -296,6 +307,17 @@ RUN set -eu; \
       [ "$bytes" -gt 1000 ] && [ $((bytes % 188)) -eq 0 ] || { echo "re-encoding through $vf gave $bytes bytes"; exit 1; }; \
       rm out.ts; \
     done
+
+# And what an old camera recorded: Motion JPEG with mu-law sound in QuickTime,
+# 96x64, re-encoded with the arguments a segment is made with. The decoder was
+# missing once and the server offered the re-encode anyway.
+COPY testdata/camera.mov /src/camera.mov
+RUN set -eu; \
+    ./ffmpeg -hide_banner -v error -y -i camera.mov -map 0:v:0 -map 0:a:0? -vf "scale=96:64,format=yuv420p" \
+      -c:v libx264 -preset veryfast -c:a aac -ac 2 -f mpegts out.ts; \
+    bytes="$(wc -c < out.ts)"; \
+    [ "$bytes" -gt 1000 ] && [ $((bytes % 188)) -eq 0 ] || { echo "re-encoding Motion JPEG gave $bytes bytes"; exit 1; }; \
+    rm out.ts
 
 # The notice GPLv3 6(d) asks for, and the licence texts it points at, out of
 # the source trees themselves. OpenSSL's Apache licence is not in Alpine's

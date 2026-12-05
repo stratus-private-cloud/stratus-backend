@@ -39,9 +39,10 @@ of this file.
 it is AC-3, DTS or anything else a television will not play — which covers
 Matroska and its soundtracks, for H.264 and HEVC in MP4, QuickTime, Matroska or
 WebM. **Re-encoded** to 1080p eight-bit H.264, for a picture the device cannot
-decode: HEVC on an older Chromecast or in Chrome, VP9 or AV1, 4K, and HDR, which
-an iPhone records and which is brought down to SDR — HLG and HDR10 alike;
-Dolby Vision profile 5 is not offered, since its picture cannot be. A
+decode: HEVC on an older Chromecast or in Chrome, VP9, the Motion JPEG an old
+camera recorded, 4K, and HDR, which an iPhone records and which is brought
+down to SDR — HLG and HDR10 alike; Dolby Vision profile 5 is not offered, since
+its picture cannot be, and neither is AV1, which this image does not decode. A
 re-encoded segment is kept for a week, so seeking back or watching again costs
 nothing, and re-encoding is only on where the machine keeps up (see below).
 AVI and MPEG-TS say nowhere where their keyframes are and are only re-encoded.
