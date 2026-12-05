@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"runtime/debug"
 	"time"
+
+	"github.com/stratus-private-cloud/stratus-backend/internal/report"
 )
 
 // logRequests wraps h so that every request leaves exactly one line.
@@ -20,6 +22,8 @@ func logRequests(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
 		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
+		ctx := report.Request(r.Context())
+		r = r.WithContext(ctx)
 
 		h.ServeHTTP(rec, r)
 
@@ -35,7 +39,7 @@ func logRequests(h http.Handler) http.Handler {
 		// answer with and nobody to answer: a phone losing signal halfway
 		// through a tus PATCH, a gallery scrolled past a thumbnail. Neither is
 		// this server's fault, and at error level each one was a crash report.
-		case r.Context().Err() != nil:
+		case ctx.Err() != nil:
 		// A 503 with a time to come back is the server at the capacity it was
 		// configured for -- every decode or transcode slot taken -- and a grid
 		// on a small machine says it a lot. Worth seeing, not worth a crash
@@ -48,7 +52,7 @@ func logRequests(h http.Handler) http.Handler {
 
 		// No headers and no query string: one carries the credentials and the
 		// other is where a token would end up if a protocol ever put one there.
-		slog.Log(r.Context(), level, "request",
+		slog.Log(report.Summary(ctx), level, "request",
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,

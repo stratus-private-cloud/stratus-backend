@@ -331,7 +331,9 @@ Off unless you set `STRATUS_SENTRY_DSN` to a project's DSN from
 self-hosted GlitchTip. Then every line logged at error level is also sent there,
 a panic included: one in a request drops that connection, and one in the
 indexer or the sweep restarts it a minute later, so neither takes the server
-down.
+down. A request that fails is one report and not two: the error its handler
+logged, or, when it logged none, the request itself under its status, method
+and the first segment of its path — `500 GET /files`.
 
 What is sent is the log line and the stack that logged it — which means paths
 and file names from your library go to whoever hosts the project. Nothing is

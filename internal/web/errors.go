@@ -39,7 +39,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, user string, err 
 		})
 	// The store's outage rather than this server's fault (#609).
 	case errors.Is(err, storage.ErrUnavailable):
-		slog.Warn("serving a page", "path", r.URL.Path, "err", err)
+		slog.WarnContext(r.Context(), "serving a page", "path", r.URL.Path, "err", err)
 		w.Header().Set("Retry-After", storage.RetryAfter)
 		h.render(w, http.StatusServiceUnavailable, pageError, view{
 			Title: "Storage unavailable", User: user,
@@ -48,7 +48,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, user string, err 
 	default:
 		// Anything else is this server's fault, so it is logged here and
 		// described in no detail there.
-		slog.Error("serving a page", "path", r.URL.Path, "err", err)
+		slog.ErrorContext(r.Context(), "serving a page", "path", r.URL.Path, "err", err)
 		h.render(w, http.StatusInternalServerError, pageError, view{
 			Title: "Something went wrong", User: user,
 			Message: "The server could not answer that. The log has the detail.",

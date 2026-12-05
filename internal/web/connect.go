@@ -126,7 +126,7 @@ func (h *handler) profile(w http.ResponseWriter, r *http.Request, user string) {
 
 	var buf bytes.Buffer
 	if err := profileTemplate.Execute(&buf, p); err != nil {
-		slog.Error("rendering a profile", "err", err)
+		slog.ErrorContext(r.Context(), "rendering a profile", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

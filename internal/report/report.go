@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/getsentry/sentry-go"
@@ -60,10 +61,43 @@ func (h *Handler) Enabled(ctx context.Context, level slog.Level) bool {
 	return level >= slog.LevelError || h.next.Enabled(ctx, level)
 }
 
+// A request is reported once. Its handler logs what went wrong and then the
+// middleware logs that it answered 500, and both lines are at error level: the
+// second used to be an event of its own, with nothing in it the first had not
+// said, and every one of them landed in one issue called "request"
+// (STRATUS-BACKEND-3). It is still what reports a 500 nobody logged a reason
+// for, which is the only time it has something to add.
+type (
+	requestKey struct{}
+	summaryKey struct{}
+)
+
+// Request marks ctx as one request's, so that Summary can tell whether
+// anything logged under it has been reported already.
+func Request(ctx context.Context) context.Context {
+	return context.WithValue(ctx, requestKey{}, new(atomic.Bool))
+}
+
+// Summary is the context for the line that says how a request ended: reported
+// only when nothing else under the same Request was.
+func Summary(ctx context.Context) context.Context {
+	return context.WithValue(ctx, summaryKey{}, true)
+}
+
 // Handle implements slog.Handler.
 func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	if r.Level >= slog.LevelError && !abandoned(ctx, r) {
-		h.capture(r)
+		var reported *atomic.Bool
+		summary := false
+		if ctx != nil {
+			reported, _ = ctx.Value(requestKey{}).(*atomic.Bool)
+			summary, _ = ctx.Value(summaryKey{}).(bool)
+		}
+		// Swapped whether or not the budget lets it through: an error it held
+		// back was still the one this request had to report.
+		if already := reported != nil && reported.Swap(true); !summary || !already {
+			h.capture(r, summary)
+		}
 	}
 	if !h.next.Enabled(ctx, r.Level) {
 		return nil
@@ -122,7 +156,12 @@ func abandoned(ctx context.Context, r slog.Record) bool {
 
 // capture turns a record into an exception: the message is its title and the
 // err attribute its subtitle, which is how the log already reads.
-func (h *Handler) capture(r slog.Record) {
+//
+// A summary has no err, and the stack it is logged from is the same for every
+// request, so it is titled and grouped by what was asked instead: the status,
+// the method and the first segment of the path -- not the whole of it, which
+// would make an issue of every file.
+func (h *Handler) capture(r slog.Record, summary bool) {
 	fields := make(map[string]any, len(h.attrs)+r.NumAttrs())
 	var reason string
 	add := func(a slog.Attr) {
@@ -142,7 +181,15 @@ func (h *Handler) capture(r slog.Record) {
 		return true
 	})
 
-	if !h.budget.allow(r.Message+"\x00"+reason, r.Time) {
+	title := r.Message
+	if summary {
+		text := func(key string) string { s, _ := fields[key].(string); return s }
+		surface, _, _ := strings.Cut(strings.TrimPrefix(text("path"), "/"), "/")
+		title = text("status") + " " + text("method") + " /" + surface
+		reason = "answered with no error logged"
+	}
+
+	if !h.budget.allow(title+"\x00"+reason, r.Time) {
 		return
 	}
 
@@ -150,10 +197,13 @@ func (h *Handler) capture(r slog.Record) {
 	event.Level = sentry.LevelError
 	event.Timestamp = r.Time
 	event.Exception = []sentry.Exception{{
-		Type:       r.Message,
+		Type:       title,
 		Value:      reason,
 		Stacktrace: callerStack(),
 	}}
+	if summary {
+		event.Fingerprint = []string{title}
+	}
 	event.Contexts["log"] = fields
 	h.hub.CaptureEvent(event)
 }

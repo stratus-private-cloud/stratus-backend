@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/stratus-private-cloud/stratus-backend/internal/report/reporttest"
 )
 
 // capture drives the middleware and returns the line it logged, or nothing when
@@ -185,5 +187,33 @@ func TestBusyIsAWarning(t *testing.T) {
 	}))
 	if broken == nil || broken["level"] != "ERROR" {
 		t.Errorf("a 503 with no Retry-After was logged as %v, want ERROR", broken)
+	}
+}
+
+// TestAHandlersErrorIsTheRequestsReport: the handler logs with the request's
+// context, which is how the report knows the summary has nothing to add.
+func TestAHandlersErrorIsTheRequestsReport(t *testing.T) {
+	handler, sent := reporttest.New(t)
+	previous := slog.Default()
+	slog.SetDefault(slog.New(handler))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	fail := func(logs bool) {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/files/x.mov", nil)
+		logRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if logs {
+				slog.ErrorContext(r.Context(), "web: cannot make a segment", "err", "no decoder")
+			}
+			w.WriteHeader(http.StatusInternalServerError)
+		})).ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	fail(true)
+	if got := sent.Titles(); len(got) != 1 || got[0] != "web: cannot make a segment" {
+		t.Fatalf("a logged failure sent %q", got)
+	}
+	fail(false)
+	if got := sent.Titles(); len(got) != 2 || got[1] != "500 GET /files" {
+		t.Errorf("a silent failure sent %q", got)
 	}
 }
