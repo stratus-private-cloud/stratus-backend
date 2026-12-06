@@ -28,7 +28,7 @@ FROM alpine:${ALPINE_VERSION} AS media
 RUN apk add --no-cache curl
 WORKDIR /media
 COPY scripts/demo/SHA256SUMS SHA256SUMS
-RUN curl -fsSLO https://github.com/stratus-private-cloud/stratus-backend/releases/download/demo-media-v3/demo-media-v3.tar.gz && \
+RUN curl -fsSLO https://github.com/stratus-private-cloud/stratus-backend/releases/download/demo-media-v4/demo-media-v4.tar.gz && \
     sha256sum -c SHA256SUMS
 
 # The model a search by content reads photographs with (#505), in the image
@@ -77,7 +77,7 @@ COPY --from=tools /lib /lib
 COPY --from=tools /usr/lib /usr/lib
 COPY --from=tools /bin /bin
 COPY --from=tools /usr/bin /usr/bin
-COPY --from=media /media/demo-media-v3.tar.gz /demo/demo-media-v3.tar.gz
+COPY --from=media /media/demo-media-v4.tar.gz /demo/demo-media-v4.tar.gz
 COPY --from=model /model/siglip2 /demo/model
 COPY --from=faces /model/faces /demo/faces-model
 COPY scripts/demo/SHA256SUMS /demo/demo/SHA256SUMS
