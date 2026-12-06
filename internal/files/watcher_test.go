@@ -138,3 +138,30 @@ func TestNobodyListening(t *testing.T) {
 	s, _ := service(t)
 	write(t, s, "quiet.txt", "bytes")
 }
+
+// TestADeleteAndAMoveAreAnnounced: nothing reads a file that has left, so the
+// trees by date would list it for as long as they keep an answer. One that
+// failed changed nothing and says nothing.
+func TestADeleteAndAMoveAreAnnounced(t *testing.T) {
+	t.Parallel()
+	var gone int
+	s, _ := service(t, files.WithGone(func() { gone++ }))
+	write(t, s, "a.jpg", "pixels")
+	write(t, s, "b.jpg", "pixels")
+
+	if err := s.Remove(t.Context(), owner, "nothing.jpg"); err == nil {
+		t.Fatal("removing what is not there succeeded")
+	}
+	if gone != 0 {
+		t.Fatalf("a delete that failed was announced %d times", gone)
+	}
+	if err := s.Remove(t.Context(), owner, "a.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Move(t.Context(), owner, "b.jpg", "c.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	if gone != 2 {
+		t.Errorf("heard %d, want the delete and the move", gone)
+	}
+}

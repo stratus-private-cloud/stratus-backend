@@ -50,6 +50,9 @@ type Service struct {
 	// watch is told about a file that has just been written, and is nil when
 	// nobody is listening. See WithWatcher.
 	watch func(db.File)
+	// gone is told that a path has stopped naming what it did, and is nil
+	// when nobody is listening. See WithGone.
+	gone func()
 }
 
 // New wires the two seams together.
@@ -81,6 +84,22 @@ type Option func(*Service)
 // is pending is a query over the rows, and the row is already committed.
 func WithWatcher(fn func(db.File)) Option {
 	return func(s *Service) { s.watch = fn }
+}
+
+// WithGone registers a function called once a delete or a move is committed.
+// A write has the watcher, which ends in the indexer saying what it read; a
+// file that leaves or changes its name is read by nobody, so whoever keeps
+// answers about the library -- the trees by date do, for ten seconds -- would
+// go on listing it (#630). Like the watcher, it must not block.
+func WithGone(fn func()) Option {
+	return func(s *Service) { s.gone = fn }
+}
+
+// left tells whoever is listening for it that a path has gone.
+func (s *Service) left() {
+	if s.gone != nil {
+		s.gone()
+	}
 }
 
 // written tells the watcher, if there is one.
@@ -443,12 +462,16 @@ func (s *Service) Mkdir(ctx context.Context, owner, path string) (db.File, error
 // makes it safe -- a rewrite that stopped halfway would leave the rest of the
 // tree pointing at a parent that no longer exists.
 func (s *Service) Move(ctx context.Context, owner, from, to string) error {
-	return s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.meta.Tx(ctx, func(r db.Repo) error {
 		if err := s.requireParent(ctx, r, owner, to); err != nil {
 			return err
 		}
 		return r.MoveFile(ctx, owner, from, to)
 	})
+	if err == nil {
+		s.left()
+	}
+	return err
 }
 
 // Remove deletes path and, if it is a directory, everything under it -- into
@@ -467,9 +490,13 @@ func (s *Service) Move(ctx context.Context, owner, from, to string) error {
 // and it would put back the second copy of everything that #273 removed.
 func (s *Service) Remove(ctx context.Context, owner, path string) error {
 	batch := rand.Text()
-	return s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.meta.Tx(ctx, func(r db.Repo) error {
 		return r.TrashTree(ctx, batch, owner, path, time.Now().UTC())
 	})
+	if err == nil {
+		s.left()
+	}
+	return err
 }
 
 // removeTree deletes depth first, so a directory is only removed once it is
