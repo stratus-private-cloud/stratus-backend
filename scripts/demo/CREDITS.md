@@ -68,6 +68,7 @@ makes the server do:
 | `mpeg2-mp2.ts` | MPEG-2, MP2 in MPEG-TS | no duration in the header, and no thumbnail by name |
 | `mpeg4-mp3.avi` | MPEG-4 Part 2, MP3 in AVI | an old container read through a local copy |
 | `portrait.mov` | H.264 stored on its side with a 90° display matrix | a recording a phone made holding it upright |
+| `mjpeg-ulaw.mov` | Motion JPEG at 640×360, µ-law mono at 8 kHz in QuickTime | what an old compact camera recorded: nothing a browser plays, so it is the re-encode or nothing |
 
 The 5.1 in the Matroska file is an upmix of the stereo original, made for the
 channel count and not for listening. `portrait.mov` is the centre of the frame,

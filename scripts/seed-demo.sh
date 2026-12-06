@@ -8,7 +8,7 @@
 # with an empty tree, an indexer with nothing to read and a music library with no
 # artists in it. This fills it in again: five photographs with their EXIF, seven
 # portraits of two people for the faces, two tagged tracks with a cover, and
-# fifteen seconds of video in eight containers and codecs, each there for a
+# fifteen seconds of video in nine containers and codecs, each there for a
 # different thing a server has to do with a film (scripts/demo/CREDITS.md).
 #
 # And contacts and events, which are text written inline below rather than
@@ -19,7 +19,7 @@
 # the way a client does, over OpenSubsonic.
 #
 # The media is a release asset rather than a directory in this repository: the
-# whole clone is 6.6 MB and the bundle is 18.1, which is not a weight to carry
+# whole clone is 6.6 MB and the bundle is 20.5, which is not a weight to carry
 # in every clone forever. scripts/demo/SHA256SUMS pins the bytes; the attribution
 # is in scripts/demo/CREDITS.md and travels inside the tarball as well.
 #
@@ -44,7 +44,7 @@ BASE="${BASE%/}"
 USER="${STRATUS_USERNAME:?set STRATUS_USERNAME}"
 PASS="${STRATUS_PASSWORD:?set STRATUS_PASSWORD}"
 
-TAG="demo-media-v3"
+TAG="demo-media-v4"
 BUNDLE="$TAG.tar.gz"
 URL="https://github.com/stratus-private-cloud/stratus-backend/releases/download/$TAG/$BUNDLE"
 HERE="$(cd "$(dirname "$0")" && pwd)"
