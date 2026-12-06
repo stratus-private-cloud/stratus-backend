@@ -107,7 +107,7 @@ func (a *App) open(ctx context.Context) (deps Deps, err error) {
 		if indexer != nil {
 			indexer.Notice(f)
 		}
-	}))
+	}), files.WithGone(func() { a.byDate.Load().Changed() }))
 
 	// Both tools are hard requirements rather than optional extras, and for the
 	// same reason: without ffprobe a track has no duration and a video no

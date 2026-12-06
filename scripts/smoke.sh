@@ -1676,6 +1676,27 @@ TRACK
     bad "a photo is the original under /photos/<year>/<month>/" "month '$month'"
   fi
 
+  # A month is kept in memory for ten seconds, so a photograph deleted just
+  # after it was listed has to be forgotten by the delete itself: the app's
+  # viewer lists the month again at once, and showed it still there (#630).
+  curl -fsS -o /dev/null -u "$davuser:$davpass" -T scripts/testdata/cover.jpg "http://$davhost/files/gone.jpg" || true
+  listed=""
+  for _ in $(seq 1 50); do
+    listed="$(curl -s -u "$davuser:$davpass" -X PROPFIND -H 'Depth: 1' "http://$davhost$month")"
+    case "$listed" in *"${month}gone.jpg"*) break ;; esac
+    sleep 0.2
+  done
+  curl -fsS -o /dev/null -u "$davuser:$davpass" -X DELETE "http://$davhost/files/gone.jpg" || true
+  after="$(curl -s -u "$davuser:$davpass" -X PROPFIND -H 'Depth: 1' "http://$davhost$month")"
+  case "$listed" in
+    *"${month}gone.jpg"*)
+      case "$after" in
+        *"${month}gone.jpg"*) bad "a deleted photo leaves its month at once" "still listed under $month" ;;
+        *) ok "a deleted photo leaves its month at once" ;;
+      esac ;;
+    *) bad "a deleted photo leaves its month at once" "it was never listed under $month" ;;
+  esac
+
   # The library by tag is the last of the generated collections to speak both
   # (#279): the same URL is a page to a browser and a collection to a client.
   music_page="$(curl -fsS -b "$jar" "http://$davhost/music/" 2>/dev/null || true)"
