@@ -256,6 +256,12 @@ and that grows with the library. A request that leaves the `Depth` header out
 is the same request — the RFC says an absent header means infinity — so it gets
 the same answer rather than one level and a wrong impression.
 
+**A request body the server reads whole has a ceiling** (#631): 1 MiB for
+every method but `PUT` — a `PROPFIND`, a `REPORT`, a `MKCALENDAR` — and 16 MiB
+for the `PUT` of an event or a contact, which is parsed rather than streamed.
+Past it the answer is `413` (or `400` where the library answers). A file `PUT`
+has none: it streams into the blob store whatever its size.
+
 **What the server claims about WebDAV is checked by litmus**, the protocol
 compliance suite, on every build: `basic`, `copymove` and `http` pass whole.
 Two suites do not, and both are written down rather than hidden — `props`
@@ -1740,6 +1746,7 @@ make up STRATUS_PORT=9000 STRATUS_DATA_PATH=/srv/stratus
 | `STRATUS_TRASH_RETENTION` ✎ | `720h` | how long a deletion stays in the trash; `never` keeps everything, see [the sweep](#orphaned-blobs) |
 | `STRATUS_BACKUP_INTERVAL` ✎ | `24h` | how often the database is copied into the blob store; `0` stops it, see [Backups](#backups) |
 | `STRATUS_BACKUP_DIR` ✎ | `stratus-db-backups` | the folder under `/files/` the backups are filed in |
+| `STRATUS_HSTS` ✎ | `auto` | `auto` sends `Strict-Transport-Security: max-age=31536000` on every response that arrived over HTTPS, directly or as `X-Forwarded-Proto` says; `off` leaves it to the proxy. A browser that has seen it refuses plain HTTP to that host for a year, and `off` does not make it forget |
 | `TZ` ✎ | UTC | the zone the calendar page draws times in, e.g. `Europe/Madrid`; CalDAV clients are not affected |
 
 **✎ can also be set on the Settings page** (the menu under your name), and so

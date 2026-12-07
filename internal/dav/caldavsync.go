@@ -305,7 +305,7 @@ func propfindExtras(w http.ResponseWriter, r *http.Request, next http.Handler, w
 ) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, "cannot read the request", http.StatusBadRequest)
+		http.Error(w, "cannot read the request", unreadable(err))
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))

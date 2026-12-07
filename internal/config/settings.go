@@ -66,6 +66,9 @@ type Values struct {
 	// BackupDir is the folder of the tree the backups are filed in, which is
 	// /files/stratus-db-backups for "stratus-db-backups".
 	BackupDir string
+	// HSTS is whether a response that arrived over HTTPS tells the browser
+	// never to ask this host over plain HTTP again (#631).
+	HSTS bool
 }
 
 // Setting is one of Values as a variable: its name, what it is when nobody
@@ -243,6 +246,21 @@ var Settings = []Setting{
 		apply: func(v *Values, raw string) (err error) {
 			v.BackupDir, err = folder(raw)
 			return err
+		},
+	},
+	{
+		Key: "STRATUS_HSTS", Section: "HTTPS", Default: HSTSAuto, Choices: []string{HSTSAuto, HSTSOff},
+		Help: "Whether a page reached over HTTPS tells the browser to use nothing else for this host for a year.",
+		apply: func(v *Values, raw string) error {
+			switch raw {
+			case HSTSAuto:
+				v.HSTS = true
+			case HSTSOff:
+				v.HSTS = false
+			default:
+				return errors.New("must be auto or off")
+			}
+			return nil
 		},
 	},
 	{
