@@ -308,7 +308,7 @@ func (a *App) Handler(deps Deps) http.Handler {
 		// and is handed the whole path. A signed link needs no wrapper here:
 		// it authorises GET and HEAD, which are the browser's side of the
 		// split, and the page that verifies it is the one that serves them.
-		collection := func(h http.Handler) http.Handler { return davOrBrowser(guard(h), browser) }
+		collection := func(h http.Handler) http.Handler { return davOrBrowser(dav.Bounded(0, guard(h)), browser) }
 
 		mux.Handle(filesPrefix, collection(dav.Handler(filesPrefix, service, deps.Database)))
 		// tus is the one surface with no browser half.
@@ -350,13 +350,13 @@ func (a *App) Handler(deps Deps) http.Handler {
 		// One address and two protocols like the collections above, with one
 		// difference: GET of an object stays CalDAV's, since a client fetches
 		// an .ics that way and the browser half has no page for one event.
-		calendars := collectionOrBrowser(calendarsPrefix, guard(dav.CalDAV(calendarsPrefix, calendarService)), browser)
+		calendars := collectionOrBrowser(calendarsPrefix, dav.Bounded(dav.MaxObject, guard(dav.CalDAV(calendarsPrefix, calendarService))), browser)
 		mux.Handle(calendarsPrefix, calendars)
 		mux.Handle(strings.TrimSuffix(calendarsPrefix, "/"), calendars)
 		mux.Handle(wellKnownCalDAV, http.RedirectHandler(calendarsPrefix, http.StatusPermanentRedirect))
 		// Address books are calendars' twin, and so is their browser half:
 		// an address book is a page, and a contact stays the vCard (#423).
-		addressBooks := collectionOrBrowser(contactsPrefix, guard(dav.CardDAV(contactsPrefix, contactsService)), browser)
+		addressBooks := collectionOrBrowser(contactsPrefix, dav.Bounded(dav.MaxObject, guard(dav.CardDAV(contactsPrefix, contactsService))), browser)
 		mux.Handle(contactsPrefix, addressBooks)
 		mux.Handle(strings.TrimSuffix(contactsPrefix, "/"), addressBooks)
 		mux.Handle(wellKnownCardDAV, http.RedirectHandler(contactsPrefix, http.StatusPermanentRedirect))
@@ -373,7 +373,8 @@ func (a *App) Handler(deps Deps) http.Handler {
 	// The log is outside the compression so that the bytes it counts are the
 	// bytes that went out rather than the ones the handler wrote, and the
 	// recover outside both so that a panic in either is caught too.
-	return recoverPanics(logRequests(compress(identify(a.version, privateByDefault(mux)))))
+	hsts := func() bool { return a.values(deps).HSTS }
+	return recoverPanics(logRequests(compress(identify(a.version, privateByDefault(strictTransport(hsts, mux))))))
 }
 
 // Server applies the timeout policy. Separate from Run so the policy itself can

@@ -107,6 +107,15 @@ const (
 	FacesOff = "off"
 )
 
+// The values STRATUS_HSTS takes (#631). Auto sends it on every response that
+// arrived over HTTPS; off is for whoever lets the proxy in front decide, or
+// may yet serve the same name over plain HTTP and cannot have browsers refuse
+// it for a year.
+const (
+	HSTSAuto = "auto"
+	HSTSOff  = "off"
+)
+
 // Config is the fully resolved configuration for one process.
 type Config struct {
 	// Addr is the listen address, in host:port form.

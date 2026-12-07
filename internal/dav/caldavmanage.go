@@ -70,7 +70,7 @@ func (b *calendarBackend) mkcalendar(w http.ResponseWriter, r *http.Request) err
 	var body mkcalendarBody
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
-		return precondition(http.StatusBadRequest, nsDAV, "unreadable-body")
+		return precondition(unreadable(err), nsDAV, "unreadable-body")
 	}
 	if len(strings.TrimSpace(string(raw))) > 0 && xml.Unmarshal(raw, &body) != nil {
 		return precondition(http.StatusBadRequest, nsCalDAV, "mkcalendar")

@@ -87,6 +87,23 @@ func TestAWeekThatStartsOnAnotherDayIsRefused(t *testing.T) {
 	}
 }
 
+func TestHSTSIsAutoOrOff(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string]bool{"": true, "auto": true, "off": false} {
+		cfg, err := config.Load(func(key string) string {
+			return map[string]string{"STRATUS_HSTS": raw}[key]
+		})
+		if err != nil || cfg.HSTS != want {
+			t.Errorf("STRATUS_HSTS=%q is %v, %v, want %v", raw, cfg.HSTS, err, want)
+		}
+	}
+	if _, err := config.Load(func(key string) string {
+		return map[string]string{"STRATUS_HSTS": "on"}[key]
+	}); err == nil {
+		t.Error("Load took STRATUS_HSTS=on, which is not one of its values")
+	}
+}
+
 func TestTheBackupFolderIsAFolderInTheTree(t *testing.T) {
 	t.Parallel()
 	for raw, want := range map[string]string{"": "stratus-db-backups", "/admin/backups/": "admin/backups"} {

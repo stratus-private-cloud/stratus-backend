@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/report"
@@ -137,6 +138,23 @@ func identify(version string, h http.Handler) http.Handler {
 func privateByDefault(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// strictTransport tells a browser that reached this host over HTTPS never to
+// ask it over plain HTTP again, while on says to (#631). A year, and not
+// includeSubDomains: the host may be one name under a domain whose other
+// names are somebody else's to serve.
+//
+// X-Forwarded-Proto is believed as it is for the cookie's Secure, and here
+// with even less at stake: a browser ignores the header on a response that
+// did not come over HTTPS, so a forger can only send it to nobody.
+func strictTransport(on func() bool, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")) && on() {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		h.ServeHTTP(w, r)
 	})
 }
