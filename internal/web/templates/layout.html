@@ -66,10 +66,14 @@
 
 {{define "layout" -}}
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{{/* Not to be translated: most of what a page shows is names -- of files,
+     albums, people -- and a browser translating it rewrites them. The
+     attribute is the standard's and the meta Chrome's own. */}}
+<meta name="google" content="notranslate">
 {{/* The second half of /robots.txt, for the crawler that read it and came in
      anyway: that one asks not to be crawled, this asks not to be indexed. It is
      on every page rather than on the shared ones alone, because a login form in
