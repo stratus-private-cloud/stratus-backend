@@ -59,6 +59,14 @@ func TestListing(t *testing.T) {
 	if !strings.Contains(body, ">photos/<") {
 		t.Error("a directory is not shown as one")
 	}
+	// A file opens beside the listing, so it is still there to come back to;
+	// a folder is walked into.
+	if !strings.Contains(body, `href="/files/notes.txt" target="_blank"`) {
+		t.Error("a file does not open in a tab of its own")
+	}
+	if strings.Contains(body, `href="/files/photos" target=`) {
+		t.Error("a folder opens in a tab of its own")
+	}
 	if !strings.Contains(body, "2.0 KiB") {
 		t.Error("the size is not there, or not in bytes a person reads")
 	}
