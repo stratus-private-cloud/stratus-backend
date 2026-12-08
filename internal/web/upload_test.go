@@ -269,6 +269,26 @@ func TestUploadRefuses(t *testing.T) {
 		}
 	})
 
+	// A tab closed halfway through a file (#633): the part ends early, and that
+	// is the sender's body rather than this server failing.
+	t.Run("cut off in the middle of a file", func(t *testing.T) {
+		t.Parallel()
+		body, contentType := form(t, "song.mp3", strings.Repeat("x", 64<<10))
+		whole, err := io.ReadAll(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/files/",
+			bytes.NewReader(whole[:len(whole)/2]))
+		req.Header.Set("Content-Type", contentType)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("an upload cut off halfway = %d, want 400", rec.Code)
+		}
+	})
+
 	t.Run("with no session", func(t *testing.T) {
 		t.Parallel()
 		body, contentType := form(t, "img.jpg", "pixels")

@@ -80,6 +80,13 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 		_, err = h.files.Write(r.Context(), user, target, part,
 			-1, uploadType(part.Header.Get("Content-Type"), target))
 		_ = part.Close()
+		// The same body cut off as above, only later: over HTTP/1.1 the
+		// request's context is not cancelled while its body is being read, so
+		// fail would take a closed tab for a 500 (#633).
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			h.badRequest(w, user, "The upload did not arrive whole.")
+			return
+		}
 		if err != nil {
 			h.fail(w, r, user, err)
 			return

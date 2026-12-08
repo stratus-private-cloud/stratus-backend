@@ -65,3 +65,31 @@ func TestAPutReachesTheStoreWithItsLength(t *testing.T) {
 		}
 	}
 }
+
+// cutOff is a body whose connection dropped partway, as net/http reports one
+// shorter than its Content-Length.
+type cutOff struct{ sent bool }
+
+func (c *cutOff) Read(p []byte) (int, error) {
+	if c.sent {
+		return 0, io.ErrUnexpectedEOF
+	}
+	c.sent = true
+	return copy(p, "half a song"), nil
+}
+
+// TestAPutCutOffIsTheClients (#633): a body that stops short is a 400, not a
+// 500 and an error report about a client that went away.
+func TestAPutCutOffIsTheClients(t *testing.T) {
+	t.Parallel()
+	blobs, meta := filestest.Backends(t)
+	h := withUser(dav.Handler(prefix, files.New(blobs, meta), meta), "edu")
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/files/song.mp3", &cutOff{})
+	req.ContentLength = 1 << 20
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("a PUT cut off halfway = %d, want 400", rec.Code)
+	}
+}

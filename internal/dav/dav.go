@@ -254,6 +254,11 @@ func (f *fileSystem) Create(ctx context.Context, name string, body io.ReadCloser
 		if errors.Is(err, db.ErrNotFound) {
 			return nil, false, webdav.NewHTTPError(http.StatusConflict, err)
 		}
+		// A body shorter than it said it was: the client's connection, not
+		// this server, and not worth an error report (#633).
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, false, webdav.NewHTTPError(http.StatusBadRequest, err)
+		}
 		return nil, false, mapErr(ctx, err)
 	}
 	return f.toFileInfo(file), statErr != nil, nil
