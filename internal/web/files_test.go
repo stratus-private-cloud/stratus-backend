@@ -67,6 +67,10 @@ func TestListing(t *testing.T) {
 	if strings.Contains(body, `href="/files/photos" target=`) {
 		t.Error("a folder opens in a tab of its own")
 	}
+	// Names are what a translation would rewrite.
+	if !strings.Contains(body, `<html lang="en" translate="no">`) || !strings.Contains(body, `<meta name="google" content="notranslate">`) {
+		t.Error("the page lets a browser offer to translate it")
+	}
 	if !strings.Contains(body, "2.0 KiB") {
 		t.Error("the size is not there, or not in bytes a person reads")
 	}
