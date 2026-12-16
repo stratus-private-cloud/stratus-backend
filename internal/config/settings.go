@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -66,6 +67,11 @@ type Values struct {
 	// BackupDir is the folder of the tree the backups are filed in, which is
 	// /files/stratus-db-backups for "stratus-db-backups".
 	BackupDir string
+	// SFTP is whether the tree is also served over SFTP (#642), and SFTPPort
+	// the port it listens on. Both are followed while the server runs: the
+	// listener opens, closes or moves when either changes.
+	SFTP     bool
+	SFTPPort int
 	// HSTS is whether a response that arrived over HTTPS tells the browser
 	// never to ask this host over plain HTTP again (#631).
 	HSTS bool
@@ -249,6 +255,22 @@ var Settings = []Setting{
 		},
 	},
 	{
+		Key: "STRATUS_SFTP", Section: "SFTP", Default: SFTPOff, Choices: []string{SFTPOn, SFTPOff},
+		Help: "Whether /files/ is also served over SFTP, with the same user name and password.",
+		apply: func(v *Values, raw string) (err error) {
+			v.SFTP, err = onOff(raw)
+			return err
+		},
+	},
+	{
+		Key: "STRATUS_SFTP_PORT", Section: "SFTP", Default: "2222",
+		Help: "The port SFTP listens on. The container runs without root, so not 22 unless something in front maps it.",
+		apply: func(v *Values, raw string) (err error) {
+			v.SFTPPort, err = port(raw)
+			return err
+		},
+	},
+	{
 		Key: "STRATUS_HSTS", Section: "HTTPS", Default: HSTSAuto, Choices: []string{HSTSAuto, HSTSOff},
 		Help: "Whether a page reached over HTTPS tells the browser to use nothing else for this host for a year.",
 		apply: func(v *Values, raw string) error {
@@ -294,6 +316,14 @@ func interval(raw, notADuration string) (time.Duration, error) {
 		return 0, errors.New("cannot be negative, use 0 to disable")
 	}
 	return d, nil
+}
+
+func port(raw string) (int, error) {
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > 65535 {
+		return 0, errors.New("must be a port number from 1 to 65535")
+	}
+	return n, nil
 }
 
 func onOff(raw string) (bool, error) {

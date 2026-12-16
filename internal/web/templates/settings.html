@@ -44,9 +44,9 @@
             <label class="form-label mb-1" for="{{.Key}}"><code>{{.Key}}</code></label>
             {{if .Fixed}}
             <div class="input-group">{{with .Under}}<span class="input-group-text">{{.}}</span>{{end}}
-              <input class="form-control" id="{{.Key}}" type="text" value="{{.Value}}" placeholder="not set" readonly disabled aria-describedby="{{.Key}}-help">
+              <input class="form-control" id="{{.Key}}" type="text" value="{{.Value}}" placeholder="{{if .Derived}}not made yet{{else}}not set{{end}}" readonly disabled aria-describedby="{{.Key}}-help">
             </div>
-            <div id="{{.Key}}-help" class="form-text">{{.Help}} <span class="badge text-bg-secondary">set by the environment</span></div>
+            <div id="{{.Key}}-help" class="form-text">{{.Help}}{{if not .Derived}} <span class="badge text-bg-secondary">set by the environment</span>{{end}}</div>
             {{else if .Choices}}
             <select class="form-select{{if .Error}} is-invalid{{end}}" id="{{.Key}}" name="{{.Key}}" aria-describedby="{{.Key}}-help">
               <option value=""{{if not .Value}} selected{{end}}>default ({{.Default}})</option>

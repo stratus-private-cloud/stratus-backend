@@ -47,6 +47,9 @@ type settingsField struct {
 	Value   string
 	Choices []string
 	Fixed   bool
+	// Derived is a fact the server worked out rather than a setting the
+	// environment fixed, shown read-only without saying it was set there.
+	Derived bool
 	Error   string
 }
 
@@ -124,6 +127,23 @@ func (h *handler) importDirField() settingsField {
 	return f
 }
 
+// sftpSection is the heading SFTP's settings are under, where the host key's
+// fingerprint is shown after them.
+const sftpSection = "SFTP"
+
+// sftpKeyField is the fingerprint a client shows the first time it connects,
+// so somebody can check it is this server before typing a password into it.
+func (h *handler) sftpKeyField() settingsField {
+	f := settingsField{
+		Key: "STRATUS_SFTP_HOST_KEY", Fixed: true, Derived: true,
+		Help: "The fingerprint an SSH client shows the first time it connects. The key is made the first time SFTP is on and kept in the database.",
+	}
+	if h.sftpKey != nil {
+		f.Value = h.sftpKey()
+	}
+	return f
+}
+
 // renderSettings draws the page, with what was posted and what was wrong with
 // it when a form came back refused.
 func (h *handler) renderSettings(w http.ResponseWriter, code int, user string,
@@ -160,6 +180,11 @@ func (h *handler) renderSettings(w http.ResponseWriter, code int, user string,
 		}
 		last := &sections[len(sections)-1]
 		last.Fields = append(last.Fields, f)
+	}
+	for i := range sections {
+		if sections[i].Name == sftpSection && h.sftpKey != nil {
+			sections[i].Fields = append(sections[i].Fields, h.sftpKeyField())
+		}
 	}
 	v := view{Title: "Settings", User: user, Settings: sections}
 	if saved {

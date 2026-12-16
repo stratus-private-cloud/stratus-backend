@@ -113,6 +113,8 @@ linters:
               desc: inbound adapters must not import each other
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/tus$
               desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/sftp$
+              desc: inbound adapters must not import each other
         no-cross-protocol-subsonic:
           list-mode: lax
           files:
@@ -124,6 +126,8 @@ linters:
               desc: inbound adapters must not import each other
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/tus$
               desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/sftp$
+              desc: inbound adapters must not import each other
         no-cross-protocol-web:
           list-mode: lax
           files:
@@ -134,6 +138,8 @@ linters:
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/subsonic$
               desc: inbound adapters must not import each other
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/tus$
+              desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/sftp$
               desc: inbound adapters must not import each other
         # tus is the fourth adapter (#364): one surface, one package, the same
         # rule.
@@ -147,6 +153,22 @@ linters:
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/subsonic$
               desc: inbound adapters must not import each other
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/web$
+              desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/sftp$
+              desc: inbound adapters must not import each other
+        # SFTP is the fifth (#642), the same rule again.
+        no-cross-protocol-sftp:
+          list-mode: lax
+          files:
+            - "**/internal/sftp/**"
+          deny:
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/dav$
+              desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/subsonic$
+              desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/web$
+              desc: inbound adapters must not import each other
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/tus$
               desc: inbound adapters must not import each other
         # Ports, features and support packages sit below the adapters: the
         # dependency only ever points inwards. Nothing imports the composition
@@ -176,6 +198,8 @@ linters:
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/subsonic$
               desc: dependencies point inwards; a port or feature must not import a protocol adapter
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/web$
+              desc: dependencies point inwards; a port or feature must not import a protocol adapter
+            - pkg: github.com/stratus-private-cloud/stratus-backend/internal/sftp$
               desc: dependencies point inwards; a port or feature must not import a protocol adapter
             - pkg: github.com/stratus-private-cloud/stratus-backend/internal/tus$
               desc: dependencies point inwards; a port or feature must not import a protocol adapter

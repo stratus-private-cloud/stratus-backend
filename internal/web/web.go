@@ -156,6 +156,9 @@ type Deps struct {
 	// Backup is the database's newest backup, and nil when nothing reports
 	// one.
 	Backup func() Backup
+	// SFTPKey is the SFTP host key's fingerprint (#642), empty before a key
+	// exists, and nil when the server has no SFTP to offer.
+	SFTPKey func() string
 	// ByDate is what the two trees by date are read from, kept a few seconds
 	// and shared with the WebDAV mount (#561). Index when nil.
 	ByDate timeline.Source
@@ -291,6 +294,7 @@ type handler struct {
 	sweep             func() Sweep
 	system            func() System
 	backup            func() Backup
+	sftpKey           func() string
 }
 
 // Handler builds the UI. It is mounted at the root, so it is also what answers
@@ -312,6 +316,7 @@ func Handler(d Deps) http.Handler {
 		calendars: d.Calendars, contacts: d.Contacts, settings: d.Settings, editor: d.Editor, zones: d.Zones,
 		passkeys: d.Passkeys, owner: d.Owner, ceremonies: &ceremonies{},
 		started: d.Started, database: d.Database, storage: d.Storage, sweep: d.Sweep, system: d.System, backup: d.Backup,
+		sftpKey: d.SFTPKey,
 	}
 
 	mux := http.NewServeMux()

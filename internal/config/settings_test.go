@@ -136,3 +136,26 @@ func TestASectionIsOneRunOfSettings(t *testing.T) {
 		seen[s.Section], last = true, s.Section
 	}
 }
+
+// TestSFTPIsOffAndOnAPortUntilSaidOtherwise: off by default on 2222, and a
+// port that is not one refused rather than defaulted (#642).
+func TestSFTPIsOffAndOnAPortUntilSaidOtherwise(t *testing.T) {
+	t.Parallel()
+	cfg, err := config.Load(nil)
+	if err != nil || cfg.SFTP || cfg.SFTPPort != 2222 {
+		t.Fatalf("default = %v on %d, %v; want off on 2222", cfg.SFTP, cfg.SFTPPort, err)
+	}
+	cfg, err = config.Load(func(key string) string {
+		return map[string]string{"STRATUS_SFTP": "on", "STRATUS_SFTP_PORT": "22"}[key]
+	})
+	if err != nil || !cfg.SFTP || cfg.SFTPPort != 22 {
+		t.Errorf("on 22 = %v on %d, %v", cfg.SFTP, cfg.SFTPPort, err)
+	}
+	for _, raw := range []string{"0", "65536", "ssh", "-1"} {
+		if _, err := config.Load(func(key string) string {
+			return map[string]string{"STRATUS_SFTP_PORT": raw}[key]
+		}); err == nil {
+			t.Errorf("Load took STRATUS_SFTP_PORT=%q", raw)
+		}
+	}
+}

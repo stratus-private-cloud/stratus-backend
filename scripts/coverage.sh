@@ -137,6 +137,7 @@ internal/storage/disk:90
 internal/storage/s3:88
 internal/subsonic:100
 internal/tus:94
+internal/sftp:89
 internal/web:96
 internal/faces:93
 "
@@ -193,6 +194,11 @@ internal/faces:93
 # ordinary request, and what is left is the branch where completing an upload
 # fails after its last chunk landed -- two seams disagreeing at the one moment
 # this handler cannot retry for the client.
+#
+# internal/sftp starts at 89 (#642). What is left is the connection's own
+# failures -- an accept that errors, a handshake or a channel that breaks
+# half way -- and a pipe write failing under a stream that files.Write has
+# already given up on, none of which a client over loopback produces.
 #
 # internal/subsonic starts at 100, which is high but is what the package is: it
 # does no I/O of its own beyond writing a response, so every branch is reachable

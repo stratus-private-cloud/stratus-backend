@@ -26,6 +26,7 @@ of this file.
 |---|---|---|---|
 | WebDAV | files, photo backup, sync | rclone, Finder, Nautilus, FolderSync | **works** |
 | tus | resumable upload of large files | tus-js-client, TUSKit, tus-android-client | **works** ‡ |
+| SFTP | `/files/` over SSH, opt-in | Go's `pkg/sftp` client, in the test suite | **works** ◊ |
 | HTTP range | audio/video streaming, and a track transcoded on request | browsers, VLC, mpv | **works** |
 | HLS | films a player cannot take as they are, remuxed | Chromecast, Safari, VLC, the web UI's player | **works** § |
 | CalDAV | calendar events, tasks, journal entries | DAVx5, Thunderbird, iOS/macOS | **works** ¶ |
@@ -59,6 +60,12 @@ written in, so it begins with `files/` — `files/holiday/clip.mp4` is created
 at `/files/holiday/clip.mp4` and readable there over WebDAV. A name outside
 that collection is refused with a `400`, and the directory above it has to
 exist first, exactly as for a `PUT`.
+
+◊ Off unless `STRATUS_SFTP` is `on`, and a second port to publish when it is
+— see [SFTP](#sftp). It is tested end to end with Go's client, which pipelines
+its writes as OpenSSH's does; the clients it was built for — ChromeOS's Files
+app, OpenSSH's `sftp`, WinSCP, FileZilla, Nautilus, rclone — have not been
+pointed at it yet, and neither has the shipped container.
 
 † The protocol works and is asserted end to end, up to and including streaming
 a track out of the shipped container. **No real client has been pointed at it
@@ -470,6 +477,63 @@ that: nothing reads a key back, and a file whose name lied about its type stays
 filed under the wrong kind. It is best effort, for one situation — you have lost
 the database and are looking at the data directory. Without it you would be
 looking at a hundred thousand files called nothing.
+
+## SFTP
+
+**Opt-in, and only `/files/`** (#642). With `STRATUS_SFTP=on` — in the
+environment or on the Settings page, in force at once — the same tree the
+WebDAV mount writes is also an SFTP server, on port `STRATUS_SFTP_PORT`
+(`2222` by default, since the container runs without root), with the same
+user name and password and the same limit on failed logins. It is the door
+for what speaks SSH and not WebDAV: ChromeOS's Files app, WinSCP, FileZilla,
+`sftp` and `scp -s` from a terminal.
+
+```sh
+sftp -P 2222 edu@stratus.example.com
+sftp> cd files/holiday
+sftp> put clip.mp4
+```
+
+The root holds one directory, `files`, so a path is the one a URL is written
+in. The generated collections — photos by date, music, the trash — are not
+there yet.
+
+**The host key is made the first time it is turned on** and kept in the
+database, so it survives a restart and travels with [the database
+backup](#backups): a server restored elsewhere is still the one a client
+already trusts. The Settings page shows its fingerprint under SFTP's settings,
+which is the string a client asks about on the first connection — compare
+them before typing the password. `STRATUS_SFTP_HOST_KEY` sets one instead, as
+an OpenSSH private key, for an install that keeps its identity in code. **The
+private key is in the database**, and therefore in its backups in the blob
+store, like everything else that is.
+
+**Publishing the port is the deployment's job.** `compose.yaml` maps
+`STRATUS_SFTP_HOST_PORT` (default `2222`) to it; on Fly it is a TCP service of
+its own in `fly.toml`, on anything behind an HTTP proxy it is a port the proxy
+does not see. Turning it on from the page without that opens a port nothing
+can reach.
+
+What it does and does not do, because each of these is a surprise somewhere:
+
+- **An upload streams straight into the blob store** and appears whole when the
+  client closes the file, as a WebDAV `PUT` does; an overwrite replaces. A
+  connection that drops halfway leaves nothing behind.
+- **Writes have to be in order.** A client may have a few in flight and they
+  are put back in order, but one that writes at random offsets, appends to an
+  existing file or resumes an upload part way through is refused — a blob
+  store cannot fill a hole later. Resuming is what [tus](#resumable-uploads)
+  is for.
+- **A delete goes to the trash**, one file at a time. `rmdir` takes only an
+  empty directory, as SFTP means it to.
+- **`chmod`, `chown` and setting a file's time are accepted and ignored**: the
+  tree keeps none of them, and refusing would fail uploads in clients that set
+  the time afterwards. Every file says `0644` and every directory `0755`.
+- **No symbolic or hard links.**
+- **WebDAV locks are not seen.** A file Finder holds a lock on can still be
+  overwritten over SFTP; the locks live in the WebDAV half of the server.
+- Only a password logs in. No public keys, no shell, no commands, no port
+  forwarding.
 
 ## Resumable uploads
 
@@ -1752,8 +1816,8 @@ make up STRATUS_PORT=9000 STRATUS_DATA_PATH=/srv/stratus
 **✎ can also be set on the Settings page** (the menu under your name), and so
 can `STRATUS_GC_INTERVAL`, `STRATUS_GC_GRACE`, `STRATUS_INDEX_INTERVAL`,
 `STRATUS_THUMBS_AHEAD`, `STRATUS_INCOMING_INTERVAL`, `STRATUS_VIDEO_TRANSCODE`,
-`STRATUS_MUSIC_LOOKUP`, `STRATUS_SEMANTIC_SEARCH` and `STRATUS_FACES`, described where they
-matter below, and
+`STRATUS_MUSIC_LOOKUP`, `STRATUS_SEMANTIC_SEARCH`, `STRATUS_FACES`,
+`STRATUS_SFTP` and `STRATUS_SFTP_PORT`, described where they matter below, and
 `STRATUS_WEEK_START` — `monday` or `sunday`, the day the calendar page's weeks
 begin on. The page offers `TZ` from the zones the machine's own time zone
 database holds. A change there
@@ -1762,8 +1826,8 @@ environment wins**: a variable that is set is shown on the page and not
 offered, so whatever an install wrote in its compose file or its platform's
 dashboard is what runs — and a value stored before somebody set the variable
 comes back if they unset it. What opens the database and the store, the
-credentials, the Sentry DSN, `STRATUS_INCOMING_DIR`, `STRATUS_EMBED_MODEL` and
-`STRATUS_FACES_MODEL` are the environment's alone.
+credentials, the Sentry DSN, `STRATUS_INCOMING_DIR`, `STRATUS_EMBED_MODEL`,
+`STRATUS_FACES_MODEL` and `STRATUS_SFTP_HOST_KEY` are the environment's alone.
 
 ### Blob storage
 
@@ -2156,6 +2220,8 @@ Working now:
   tasks and journal entries beside them, in lists of their own or not.
 - Contacts over CardDAV, the same way: discovered from the bare address,
   conditional writes, search and sync by token.
+- `/files/` over SFTP, opt-in, with the host key kept in the database.
+  `STRATUS_SFTP=on`.
 - A request log, migrations applied at startup, and a container asserted from
   the outside by 160 smoke checks.
 
