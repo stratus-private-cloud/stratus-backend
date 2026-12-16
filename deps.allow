@@ -27,11 +27,13 @@ github.com/jackc/puddle/v2
 github.com/klauspost/compress
 github.com/klauspost/cpuid/v2
 github.com/klauspost/crc32
+github.com/kr/fs
 github.com/minio/crc64nvme
 github.com/minio/md5-simd
 github.com/minio/minio-go/v7
 github.com/philhofer/fwd
 github.com/pkg/errors
+github.com/pkg/sftp
 github.com/remyoudompheng/bigfft
 github.com/rs/xid
 github.com/teambition/rrule-go
