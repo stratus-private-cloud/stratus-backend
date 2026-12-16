@@ -69,7 +69,11 @@ fi
 # 2.2 MB on amd64, and main was 16 KB under the line before them --
 # 31,441,056 bytes against 31,457,280, measured the same way. The alternative
 # was a verifier of our own in front of the whole cloud.
-BIN_SIZE_FAIL=$((33 * 1024 * 1024))
+# Raised from 33 MB with the generated collections over SFTP (#644): 52 KB on
+# amd64, after SFTP itself (#642) had taken 736 KB of the room -- x/crypto's
+# SSH server and pkg/sftp -- and left main 36 KB under the line --
+# 34,619,552 bytes against 34,603,008, measured the same way.
+BIN_SIZE_FAIL=$((34 * 1024 * 1024))
 # ffprobe and ffmpeg together, which are trimmed builds of our own: 2.4 MB and
 # 13.2 MB on amd64 today against the 128 MB one general-purpose static FFmpeg costs.
 # Raised from 10 MB when ffmpeg learned audio and HTTPS (#50): the encoders and
