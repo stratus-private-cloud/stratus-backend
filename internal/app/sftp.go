@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/stratus-private-cloud/stratus-backend/internal/music"
 	"github.com/stratus-private-cloud/stratus-backend/internal/sftp"
+	"github.com/stratus-private-cloud/stratus-backend/internal/timeline"
 )
 
 // serveSFTP follows STRATUS_SFTP and STRATUS_SFTP_PORT (#642): the listener
@@ -80,13 +82,31 @@ func (a *App) startSFTP(ctx context.Context, deps Deps, owner string, port int) 
 		return nil, false
 	}
 	slog.InfoContext(ctx, "sftp listening", "addr", l.Addr().String(), "host_key", fingerprint)
-	server := sftp.New(ctx, signer, a.verifier, owner, deps.Files)
+	server := sftp.New(ctx, signer, a.verifier, owner, deps.Files, a.sftpSources(deps))
 	return func(ctx context.Context) {
 		if err := server.Serve(ctx, l); err != nil {
 			slog.ErrorContext(ctx, "sftp: stopped serving", "err", err)
 		}
 		slog.InfoContext(context.WithoutCancel(ctx), "sftp stopped", "port", port)
 	}, true
+}
+
+// sftpSources are the generated collections SFTP serves beside /files
+// (#644), read from what their WebDAV twins read: the trees by date through
+// the memo the indexer tells about new files when the handler has built one.
+func (a *App) sftpSources(deps Deps) sftp.Sources {
+	var dates timeline.Source = deps.Database
+	if memo := a.byDate.Load(); memo != nil {
+		dates = memo
+	}
+	return sftp.Sources{
+		Dates:     dates,
+		Music:     deps.Database,
+		People:    deps.Database,
+		Faces:     func() bool { return a.values(deps).Faces },
+		Trash:     deps.Files,
+		Playlists: music.New(deps.Database),
+	}
 }
 
 // sftpFingerprint is the host key's fingerprint for the settings page: known

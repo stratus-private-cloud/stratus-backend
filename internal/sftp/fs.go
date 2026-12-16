@@ -1,6 +1,7 @@
 package sftp
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,9 +29,24 @@ const tree = "files"
 type handlers struct {
 	// ctx is the server's rather than the request's: pkg/sftp's request
 	// context ends with the packet, and a write outlives every packet of it.
-	ctx   context.Context
-	files *files.Service
-	owner string
+	ctx         context.Context
+	files       *files.Service
+	owner       string
+	collections map[string]opener
+	// trash is what a deletion is put back and destroyed through, and nil
+	// when there is no trash collection to do it in.
+	trash Trash
+}
+
+// generated is the collection a client's path is in and the path inside it,
+// and ok false for the root, /files and anything that is not one.
+func (h *handlers) generated(p string) (c collection, rel string, ok bool) {
+	top, rel, _ := strings.Cut(strings.Trim(path.Clean("/"+p), "/"), "/")
+	open, ok := h.collections[top]
+	if !ok {
+		return nil, "", false
+	}
+	return open(h.owner), rel, true
 }
 
 // where is a client's path as the file layer names it: "" for /files itself,
@@ -47,6 +64,22 @@ func where(p string) (rel string, ok bool) {
 
 // Fileread implements sftp.FileReader.
 func (h *handlers) Fileread(r *sftp.Request) (io.ReaderAt, error) {
+	if c, rel, ok := h.generated(r.Filepath); ok {
+		n, err := c.resolve(h.ctx, rel)
+		switch {
+		case err != nil:
+			return nil, mapErr(err)
+		case n.dir:
+			return nil, sftp.ErrSSHFxPermissionDenied
+		case n.body != nil:
+			return bytes.NewReader(n.body), nil
+		}
+		body, err := h.files.OpenFile(h.ctx, n.file)
+		if err != nil {
+			return nil, mapErr(err)
+		}
+		return &reader{body: body, size: n.file.Size}, nil
+	}
 	rel, ok := where(r.Filepath)
 	if !ok || rel == "" {
 		return nil, sftp.ErrSSHFxPermissionDenied
@@ -81,6 +114,9 @@ func (h *handlers) Filewrite(r *sftp.Request) (io.WriterAt, error) {
 
 // Filecmd implements sftp.FileCmder.
 func (h *handlers) Filecmd(r *sftp.Request) error {
+	if c, crel, generated := h.generated(r.Filepath); generated {
+		return h.generatedCmd(r, c, crel)
+	}
 	rel, ok := where(r.Filepath)
 	switch r.Method {
 	case "Setstat":
@@ -143,7 +179,18 @@ func (h *handlers) Filelist(r *sftp.Request) (sftp.ListerAt, error) {
 	switch r.Method {
 	case "List":
 		if clean == "/" {
-			return listing{dirInfo(tree, time.Time{})}, nil
+			return h.root(), nil
+		}
+		if c, crel, generated := h.generated(r.Filepath); generated {
+			kids, err := c.children(h.ctx, crel)
+			if err != nil {
+				return nil, mapErr(err)
+			}
+			out := make(listing, 0, len(kids))
+			for _, k := range kids {
+				out = append(out, k.info())
+			}
+			return out, nil
 		}
 		if !ok {
 			return nil, os.ErrNotExist
@@ -161,6 +208,16 @@ func (h *handlers) Filelist(r *sftp.Request) (sftp.ListerAt, error) {
 		if clean == "/" {
 			return listing{dirInfo("/", time.Time{})}, nil
 		}
+		if c, crel, generated := h.generated(r.Filepath); generated {
+			n, err := c.resolve(h.ctx, crel)
+			if err != nil {
+				return nil, mapErr(err)
+			}
+			if n.name == "" {
+				n.name = path.Base(clean)
+			}
+			return listing{n.info()}, nil
+		}
 		if !ok {
 			return nil, os.ErrNotExist
 		}
@@ -175,6 +232,55 @@ func (h *handlers) Filelist(r *sftp.Request) (sftp.ListerAt, error) {
 	default:
 		return nil, sftp.ErrSSHFxOpUnsupported
 	}
+}
+
+// root is /files and the generated collections beside it, in the order the
+// WebDAV root lists them.
+func (h *handlers) root() listing {
+	names := make([]string, 0, 1+len(h.collections))
+	names = append(names, tree)
+	for name := range h.collections {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	out := make(listing, 0, len(names))
+	for _, name := range names {
+		out = append(out, dirInfo(name, time.Time{}))
+	}
+	return out
+}
+
+// generatedCmd is what may be done inside a generated collection, which is
+// nothing but the two things done to a whole deletion in the trash: renamed
+// into /files it is put back there, and removed it is destroyed -- WebDAV's
+// MOVE and DELETE on the same folder (stratus-app#179).
+func (h *handlers) generatedCmd(r *sftp.Request, c collection, rel string) error {
+	top, _, _ := strings.Cut(strings.Trim(path.Clean("/"+r.Filepath), "/"), "/")
+	if top != "trash" || rel == "" {
+		return sftp.ErrSSHFxPermissionDenied
+	}
+	switch r.Method {
+	case "Rename", "PosixRename", "Remove", "Rmdir":
+	default:
+		return sftp.ErrSSHFxPermissionDenied
+	}
+	n, err := c.resolve(h.ctx, rel)
+	if err != nil {
+		return mapErr(err)
+	}
+	if n.batch == "" {
+		return fmt.Errorf("only a whole deletion can be put back or destroyed: %w", sftp.ErrSSHFxPermissionDenied)
+	}
+	if r.Method == "Remove" || r.Method == "Rmdir" {
+		_, _, err = h.trash.DestroyTrashed(h.ctx, h.owner, n.batch)
+		return mapErr(err)
+	}
+	to, toOK := where(r.Target)
+	if !toOK || to == "" {
+		return fmt.Errorf("a deletion is put back somewhere under /%s: %w", tree, sftp.ErrSSHFxPermissionDenied)
+	}
+	_, err = h.trash.RestoreTo(h.ctx, h.owner, n.batch, to)
+	return mapErr(err)
 }
 
 func mapErr(err error) error {

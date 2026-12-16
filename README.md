@@ -26,7 +26,7 @@ of this file.
 |---|---|---|---|
 | WebDAV | files, photo backup, sync | rclone, Finder, Nautilus, FolderSync | **works** |
 | tus | resumable upload of large files | tus-js-client, TUSKit, tus-android-client | **works** ‡ |
-| SFTP | `/files/` over SSH, opt-in | Go's `pkg/sftp` client, in the test suite | **works** ◊ |
+| SFTP | `/files/` and the generated collections over SSH, opt-in | Go's `pkg/sftp` client, in the test suite | **works** ◊ |
 | HTTP range | audio/video streaming, and a track transcoded on request | browsers, VLC, mpv | **works** |
 | HLS | films a player cannot take as they are, remuxed | Chromecast, Safari, VLC, the web UI's player | **works** § |
 | CalDAV | calendar events, tasks, journal entries | DAVx5, Thunderbird, iOS/macOS | **works** ¶ |
@@ -480,7 +480,7 @@ looking at a hundred thousand files called nothing.
 
 ## SFTP
 
-**Opt-in, and only `/files/`** (#642). With `STRATUS_SFTP=on` — in the
+**Opt-in** (#642). With `STRATUS_SFTP=on` — in the
 environment or on the Settings page, in force at once — the same tree the
 WebDAV mount writes is also an SFTP server, on port `STRATUS_SFTP_PORT`
 (`2222` by default, since the container runs without root), with the same
@@ -494,9 +494,15 @@ sftp> cd files/holiday
 sftp> put clip.mp4
 ```
 
-The root holds one directory, `files`, so a path is the one a URL is written
-in. The generated collections — photos by date, music, the trash — are not
-there yet.
+The root is the origin's, so a path is the one a URL is written in: `files`
+and, beside it, the same read-only collections the WebDAV root lists
+(#644) — `photos` and `videos` by date, `music` by artist and album,
+`people` when faces are on, `playlists` as `.m3u8` files whose entries are
+paths under `/files/`, and `trash`. A file in any of them reads as the file.
+**The trash takes two writes**, the page's two buttons: renaming a whole
+deletion to a path under `/files/` puts it back there (never over something
+already at that name), and removing one destroys it. Everything else in
+those collections is refused.
 
 **The host key is made the first time it is turned on** and kept in the
 database, so it survives a restart and travels with [the database
@@ -2220,7 +2226,8 @@ Working now:
   tasks and journal entries beside them, in lists of their own or not.
 - Contacts over CardDAV, the same way: discovered from the bare address,
   conditional writes, search and sync by token.
-- `/files/` over SFTP, opt-in, with the host key kept in the database.
+- `/files/` over SFTP, opt-in, with the host key kept in the database, and
+  the generated collections beside it.
   `STRATUS_SFTP=on`.
 - A request log, migrations applied at startup, and a container asserted from
   the outside by 160 smoke checks.
