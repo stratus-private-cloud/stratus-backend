@@ -107,6 +107,13 @@ const (
 	FacesOff = "off"
 )
 
+// The values STRATUS_SFTP takes (#642). Off is the default because on opens a
+// second port to the internet, which a deployment has to publish on purpose.
+const (
+	SFTPOn  = "on"
+	SFTPOff = "off"
+)
+
 // The values STRATUS_HSTS takes (#631). Auto sends it on every response that
 // arrived over HTTPS; off is for whoever lets the proxy in front decide, or
 // may yet serve the same name over plain HTTP and cannot have browsers refuse
@@ -155,6 +162,10 @@ type Config struct {
 	// as a secret although Sentry calls the key public: anybody holding it can
 	// spend the project's quota.
 	SentryDSN Secret
+	// SFTPHostKey is an OpenSSH private key for the SFTP server (#642), for an
+	// install that wants its identity in code. Empty, the default, is a key
+	// generated the first time SFTP is on and kept in the database.
+	SFTPHostKey Secret
 }
 
 // Load resolves the configuration from getenv, which is os.Getenv in
@@ -202,6 +213,7 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	cfg.SFTPHostKey = Secret(getenv("STRATUS_SFTP_HOST_KEY"))
 	cfg.IncomingDir = getenv("STRATUS_INCOMING_DIR")
 	cfg.EmbedModel = getenv("STRATUS_EMBED_MODEL")
 	cfg.FacesModel = getenv("STRATUS_FACES_MODEL")

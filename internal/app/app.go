@@ -133,6 +133,12 @@ type App struct {
 	// byDate is the trees by date's memo, built with the handler and told by
 	// the indexer when the index has changed (#561).
 	byDate atomic.Pointer[timeline.Memo]
+	// verifier is the one throttled check of the credentials, shared by the
+	// HTTP surfaces and SFTP so that every way in spends the same budget of
+	// guesses.
+	verifier *auth.Throttle
+	// sftpKey is the SFTP host key's fingerprint, and nil until one is known.
+	sftpKey atomic.Pointer[string]
 }
 
 // Deps are the backends the protocol surfaces are built on.
@@ -216,7 +222,10 @@ func (d Deps) Close() error {
 
 // New wires an App. It performs no I/O.
 func New(cfg config.Config, version, buildDate string) *App {
-	return &App{cfg: cfg, version: version, buildDate: buildDate, lookupPause: lookupPause, started: time.Now()}
+	return &App{
+		cfg: cfg, version: version, buildDate: buildDate, lookupPause: lookupPause, started: time.Now(),
+		verifier: auth.NewThrottle(credentials(cfg), auth.DefaultThrottle),
+	}
 }
 
 // WithLogLevel hands the App the level the log handler reads, so that the
@@ -253,9 +262,7 @@ func (a *App) Handler(deps Deps) http.Handler {
 	// that has not been configured yet cannot be a WebDAV server by accident.
 	if creds := credentials(a.cfg); creds.Configured() && deps.Files != nil {
 		service := deps.Files
-		// One throttle for the whole surface, built here so that its counters
-		// are shared rather than reset per request.
-		verifier := auth.NewThrottle(creds, auth.DefaultThrottle)
+		verifier := a.verifier
 		// A share link is the other way in, and only for a plain read: the app
 		// needs a URL a Chromecast can fetch, and this is the surface it
 		// already speaks. See internal/dav/signed.go.
@@ -293,6 +300,7 @@ func (a *App) Handler(deps Deps) http.Handler {
 			Sweep:     a.lastSweep,
 			System:    a.system,
 			Backup:    a.lastBackup,
+			SFTPKey:   a.sftpFingerprint,
 		})
 
 		// Every protocol surface is behind the same realm and the same
@@ -437,6 +445,10 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	if deps.Lookup != nil {
 		start("looking up music metadata", a.lookupPeriodically)
+	}
+	if credentials(a.cfg).Configured() && deps.Files != nil && deps.Database != nil {
+		a.loadSFTPFingerprint(ctx, deps)
+		start("serving SFTP", a.serveSFTP)
 	}
 	defer background.Wait()
 

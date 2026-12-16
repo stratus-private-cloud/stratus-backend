@@ -1740,6 +1740,7 @@ internal/auth/            credential verification, per-protocol adapters
 internal/dav/             inbound adapter: WebDAV and CalDAV
 internal/subsonic/        inbound adapter: OpenSubsonic
 internal/web/             inbound adapter: server-rendered UI
+internal/sftp/            inbound adapter: /files/ over SFTP, opt-in
 ```
 
 **`internal/media` is three packages under one directory** (#361). It was
@@ -1815,7 +1816,7 @@ three without a line changing.
   by its tags, like the album itself, so a retag leaves it behind -- the price
   of having no derived tables, and the case `dbtest` pins -- and its plays are
   its tracks' summed at read time rather than a second count to keep in step.
-- **Inbound adapters** (`dav`, `tus`, `subsonic`, `web`) translate protocol bytes into
+- **Inbound adapters** (`dav`, `tus`, `sftp`, `subsonic`, `web`) translate protocol bytes into
   feature calls and back. They are the only packages that know about HTTP status
   codes, XML namespaces or template rendering.
 
@@ -2270,6 +2271,48 @@ Restraint here is principle 3, not laziness:
   again its own way. The `address-data` inside a multiget or a query is
   still the library's encoding: the same contact, possibly with its
   parameters in another order, which nothing compares.
+
+- **`/files/` is an SFTP server too, opt-in** (#642), and the decisions
+  behind it were taken on #44 before a line was written. `internal/sftp` is a
+  fifth adapter over `files.Service` -- `golang.org/x/crypto/ssh` for the
+  transport and `github.com/pkg/sftp`'s request server for the protocol, both
+  pure Go and 736 KB on amd64 together -- on a listener of its own that
+  `App.serveSFTP` opens, closes and moves as `STRATUS_SFTP` and
+  `STRATUS_SFTP_PORT` change, like every other loop follows its setting. The
+  root is a directory holding `files` and nothing else, so a path is the
+  origin's; the generated collections are left out until somebody wants them,
+  because their filesystems live in `dav` and an adapter may not import
+  another.
+
+  **A write is a streamed `files.Write`, not the tus half of the port.** The
+  handle is a pipe into a `Write` of unknown length, committed when the client
+  closes it and abandoned -- nothing committed, the blob the sweep's -- when
+  it does not. `AppendUpload` was the alternative and would have been a
+  transaction per 32 KB packet, for a resume across connections no SFTP
+  client does well. What a blob store cannot take is a write at an offset, so
+  **writes are sequential**: and because `pkg/sftp` hands reads and writes to
+  eight workers, an in-order upload arrives slightly out of order, so up to
+  8 MiB ahead of the next byte is held and put back in order, and anything
+  further, earlier or appended is `SSH_FX_OP_UNSUPPORTED`. A read keeps the
+  last MiB it went past for the same reason, since on S3 a step backwards
+  through the blob reader is a new ranged GET.
+
+  **The host key is a row in `settings`, not a file in the data directory**:
+  it is not in `config.Settings`, so the page never offers it and
+  `settings.Service` passes over it, but it travels with the database backup
+  -- a server restored elsewhere is still the one clients trust. Generated as
+  ed25519 the first time SFTP is on, then read back and the stored one used,
+  so two processes overlapping in a deploy serve the same key.
+  `STRATUS_SFTP_HOST_KEY` wins, as the environment does everywhere. The
+  settings page shows the fingerprint as a field marked `Derived`, read-only
+  without the environment's badge.
+
+  **One throttle for every way in**: `App.verifier` is built in `New` and
+  handed to the HTTP surfaces and to SFTP alike, since a second budget of
+  guesses would be a second way in. Password only; mode, owner and times are
+  accepted and ignored, because clients set the time after an upload and fail
+  it when told no. WebDAV's locks are not consulted -- they are in `dav`'s
+  memory -- which the README says.
 
 - **Playlists are `.m3u8` files on a mount of their own**, `/playlists/`
   (#203), read-only WebDAV from `internal/dav/playlists.go`. **Not a folder in

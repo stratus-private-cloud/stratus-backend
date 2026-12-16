@@ -79,7 +79,7 @@ COPY --from=embed /licenses /usr/local/share/licenses/stratus-embed
 
 ENV STRATUS_ADDR=":8080" \
     STRATUS_DATA_DIR="/data"
-EXPOSE 8080
+EXPOSE 8080 2222
 
 # An empty /data owned by the user below, because a fresh named volume takes
 # the ownership of the directory it is mounted over: without one in the image

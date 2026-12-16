@@ -15,6 +15,9 @@ services:
 
     ports:
       - "${STRATUS_PORT:-8080}:8080"
+      # SFTP, which answers only once it is turned on (STRATUS_SFTP); a
+      # published port with nothing behind it refuses the connection.
+      - "${STRATUS_SFTP_HOST_PORT:-2222}:2222"
     environment:
       STRATUS_ADDR: ":8080"
       STRATUS_DATA_DIR: "/data"
@@ -30,6 +33,7 @@ services:
       STRATUS_USERNAME: "${STRATUS_USERNAME:-}"
       STRATUS_PASSWORD: "${STRATUS_PASSWORD:-}"
       STRATUS_SENTRY_DSN: "${STRATUS_SENTRY_DSN:-}"
+      STRATUS_SFTP: "${STRATUS_SFTP:-}"
       TZ: "${TZ:-}"
 
     # Photos, music and the SQLite database live here. Point this at real storage

@@ -26,6 +26,12 @@ func settingsHandler(t *testing.T, fixed map[string]string, failing ...string) (
 
 func settingsHandlerWith(t *testing.T, fixed map[string]string, imports web.Imports, failing ...string) (http.Handler, *settings.Service) {
 	t.Helper()
+	return settingsHandlerMore(t, fixed, func(d *web.Deps) { d.Imports = imports }, failing...)
+}
+
+// settingsHandlerMore is settingsHandler with more changed in its Deps.
+func settingsHandlerMore(t *testing.T, fixed map[string]string, more func(*web.Deps), failing ...string) (http.Handler, *settings.Service) {
+	t.Helper()
 	s, thumbs, meta := pieces(t)
 	var store db.Settings = meta
 	for _, method := range failing {
@@ -36,14 +42,16 @@ func settingsHandlerWith(t *testing.T, fixed map[string]string, imports web.Impo
 		t.Fatal(err)
 	}
 	creds := credentials()
-	return web.Handler(web.Deps{
+	deps := web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: creds,
 		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
 		Files: s, Thumbs: thumbs, Index: meta, Playlists: playlistsOf(meta), Indexing: indexing(meta),
-		Playback: web.Playback{}, TrashRetention: aMonth, Settings: editor.Values, Editor: editor, Imports: imports,
+		Playback: web.Playback{}, TrashRetention: aMonth, Settings: editor.Values, Editor: editor,
 		Zones:     []string{"America/New_York", "Europe/Madrid", "UTC"},
 		Calendars: calendar.New(meta), Passkeys: meta, Owner: username,
-	}), editor
+	}
+	more(&deps)
+	return web.Handler(deps), editor
 }
 
 func TestTheSettingsNeedASession(t *testing.T) {
@@ -289,4 +297,30 @@ func TestTheSettingsLeadToThePasskeys(t *testing.T) {
 	t.Parallel()
 	h, _ := settingsHandler(t, nil)
 	has(t, get(t, h, "/settings", signIn(t, h)).Body.String(), `href="/settings/passkeys"`, "Manage passkeys")
+}
+
+// TestTheSFTPHostKeyIsShown: the fingerprint a client will show is on the
+// page under SFTP's settings, read-only, and not claimed to come from the
+// environment (#642).
+func TestTheSFTPHostKeyIsShown(t *testing.T) {
+	t.Parallel()
+	const fingerprint = "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
+	h, _ := settingsHandlerMore(t, nil, func(d *web.Deps) { d.SFTPKey = func() string { return fingerprint } })
+	body := get(t, h, "/settings", signIn(t, h)).Body.String()
+
+	field := `id="STRATUS_SFTP_HOST_KEY" type="text" value="` + fingerprint + `"`
+	if !strings.Contains(body, field) {
+		t.Fatalf("no fingerprint on the page:\n%s", body)
+	}
+	if strings.Contains(body, `name="STRATUS_SFTP_HOST_KEY"`) {
+		t.Error("the host key is a field the form would post")
+	}
+	help := body[strings.Index(body, `id="STRATUS_SFTP_HOST_KEY-help"`):]
+	help = help[:strings.Index(help, "</div>")]
+	if strings.Contains(help, "set by the environment") {
+		t.Error("a key the server made is said to be set by the environment")
+	}
+	if strings.Index(body, `id="STRATUS_SFTP_PORT"`) > strings.Index(body, `id="STRATUS_SFTP_HOST_KEY"`) {
+		t.Error("the fingerprint is not after SFTP's settings")
+	}
 }
