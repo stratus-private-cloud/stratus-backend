@@ -31,6 +31,24 @@ func TestLoginForm(t *testing.T) {
 	}
 }
 
+// TestLoginFormRevealsThePassword: a button shows what was typed, hidden until
+// the script that runs it is there, so no script means the plain field.
+func TestLoginFormRevealsThePassword(t *testing.T) {
+	t.Parallel()
+	h := newHandler(t, nil)
+
+	body := get(t, h, "/login").Body.String()
+	if !strings.Contains(body, `class="btn btn-outline-secondary d-none" type="button" data-reveals="password"`) {
+		t.Errorf("no hidden reveal button for the password: %s", body)
+	}
+	if !strings.Contains(body, "/static/stratus/reveal.js?v=") {
+		t.Error("the page does not load the script that would show it")
+	}
+	if rec := get(t, h, "/static/stratus/reveal.js?v="+version); rec.Code != http.StatusOK {
+		t.Errorf("GET reveal.js = %d, want 200", rec.Code)
+	}
+}
+
 // TestLoginFormWithASession: a signed-in browser that lands on the form is sent
 // on rather than shown a second login.
 func TestLoginFormWithASession(t *testing.T) {

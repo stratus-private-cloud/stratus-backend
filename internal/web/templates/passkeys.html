@@ -55,8 +55,12 @@
           </div>
           <div class="mb-3">
             <label class="form-label" for="passkey-password">Password</label>
-            <input class="form-control" id="passkey-password" name="password" type="password"
-                   autocomplete="current-password" required>
+            <div class="input-group">
+              <input class="form-control" id="passkey-password" name="password" type="password"
+                     autocomplete="current-password" required>
+              <button class="btn btn-outline-secondary d-none" type="button" data-reveals="passkey-password"
+                      aria-controls="passkey-password" aria-pressed="false">Show</button>
+            </div>
           </div>
           <button class="btn btn-primary" type="submit">Add a passkey</button>
         </form>
