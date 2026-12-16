@@ -1740,7 +1740,7 @@ internal/auth/            credential verification, per-protocol adapters
 internal/dav/             inbound adapter: WebDAV and CalDAV
 internal/subsonic/        inbound adapter: OpenSubsonic
 internal/web/             inbound adapter: server-rendered UI
-internal/sftp/            inbound adapter: /files/ over SFTP, opt-in
+internal/sftp/            inbound adapter: the origin over SFTP, opt-in
 ```
 
 **`internal/media` is three packages under one directory** (#361). It was
@@ -2279,10 +2279,14 @@ Restraint here is principle 3, not laziness:
   pure Go and 736 KB on amd64 together -- on a listener of its own that
   `App.serveSFTP` opens, closes and moves as `STRATUS_SFTP` and
   `STRATUS_SFTP_PORT` change, like every other loop follows its setting. The
-  root is a directory holding `files` and nothing else, so a path is the
-  origin's; the generated collections are left out until somebody wants them,
-  because their filesystems live in `dav` and an adapter may not import
-  another.
+  root is the origin's: `files` and the generated collections beside it
+  (#644). Those are built from the same feature trees the WebDAV mounts are --
+  `timeline`, `music`, `faces`, `trash` -- so a name here and there is the same
+  name, and `internal/sftp/collections.go` is the SFTP half of what
+  `internal/dav/generated.go` is: a few lines per tree, since the trees were
+  already shared for exactly this reason. Read-only, except a whole deletion
+  in the trash, which a rename into `/files/` restores and a remove destroys
+  -- WebDAV's `MOVE` and `DELETE` on the same folder.
 
   **A write is a streamed `files.Write`, not the tus half of the port.** The
   handle is a pipe into a `Write` of unknown length, committed when the client

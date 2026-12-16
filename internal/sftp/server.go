@@ -3,7 +3,8 @@
 // among them, with the same user name and password as every other surface.
 //
 // The paths are the origin's: the root is a read-only directory holding
-// `files`, so a path here is the one a URL is written in.
+// `files` and the generated collections beside it, so a path here is the one
+// a URL is written in.
 package sftp
 
 import (
@@ -30,16 +31,19 @@ const idleTimeout = 15 * time.Minute
 // Server answers SSH connections with the sftp subsystem and nothing else: no
 // shell, no exec, no port forwarding.
 type Server struct {
-	config *ssh.ServerConfig
-	files  *files.Service
-	owner  string
+	config      *ssh.ServerConfig
+	files       *files.Service
+	owner       string
+	collections map[string]opener
+	trash       Trash
 }
 
 // New builds a server for owner's tree, authenticating against verifier --
 // the same throttled one every surface shares, so a guess here counts against
 // the same budget as a guess over WebDAV. ctx is what a verification runs
-// under, since an SSH password callback is handed none of its own.
-func New(ctx context.Context, signer ssh.Signer, verifier auth.Verifier, owner string, service *files.Service) *Server {
+// under, since an SSH password callback is handed none of its own. sources
+// are the generated collections served beside /files.
+func New(ctx context.Context, signer ssh.Signer, verifier auth.Verifier, owner string, service *files.Service, sources Sources) *Server {
 	config := &ssh.ServerConfig{
 		MaxAuthTries: 3,
 		PasswordCallback: func(meta ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
@@ -51,7 +55,7 @@ func New(ctx context.Context, signer ssh.Signer, verifier auth.Verifier, owner s
 		ServerVersion: "SSH-2.0-Stratus",
 	}
 	config.AddHostKey(signer)
-	return &Server{config: config, files: service, owner: owner}
+	return &Server{config: config, files: service, owner: owner, collections: openers(sources), trash: sources.Trash}
 }
 
 // Serve accepts on l until ctx is done, then closes l and every connection it
@@ -137,7 +141,7 @@ func (s *Server) session(ctx context.Context, channel ssh.Channel, reqs <-chan *
 		_ = req.Reply(true, nil)
 		go ssh.DiscardRequests(reqs)
 
-		h := &handlers{ctx: ctx, files: s.files, owner: s.owner}
+		h := &handlers{ctx: ctx, files: s.files, owner: s.owner, collections: s.collections, trash: s.trash}
 		server := sftp.NewRequestServer(channel, sftp.Handlers{FileGet: h, FilePut: h, FileCmd: h, FileList: h})
 		if err := server.Serve(); err != nil && !errors.Is(err, io.EOF) {
 			slog.DebugContext(ctx, "sftp: session ended", "err", err)

@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
+	"github.com/stratus-private-cloud/stratus-backend/internal/music"
 	"github.com/stratus-private-cloud/stratus-backend/internal/sftp"
 )
 
@@ -42,7 +44,10 @@ func serve(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	verifier := auth.NewThrottle(auth.Credentials{Username: owner, Password: password}, auth.DefaultThrottle)
-	server := sftp.New(t.Context(), signer, verifier, owner, service)
+	server := sftp.New(t.Context(), signer, verifier, owner, service, sftp.Sources{
+		Dates: meta, Music: meta, People: meta, Faces: func() bool { return false },
+		Trash: service, Playlists: music.New(meta),
+	})
 
 	var lc net.ListenConfig
 	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -97,7 +102,7 @@ func TestAWrongPasswordIsRefused(t *testing.T) {
 	}
 }
 
-func TestTheRootHoldsTheTree(t *testing.T) {
+func TestTheRootHoldsTheTreeAndTheCollections(t *testing.T) {
 	t.Parallel()
 	f := serve(t)
 	c := f.client(t)
@@ -106,8 +111,15 @@ func TestTheRootHoldsTheTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != "files" || !entries[0].IsDir() {
-		t.Fatalf("root = %v, want the one directory files", entries)
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			t.Errorf("%s in the root is not a directory", e.Name())
+		}
+		names = append(names, e.Name())
+	}
+	if got := strings.Join(names, " "); got != "files music people photos playlists trash videos" {
+		t.Fatalf("root = %s", got)
 	}
 	if _, err := c.Create("/notes.txt"); err == nil {
 		t.Error("a file was written beside /files")
