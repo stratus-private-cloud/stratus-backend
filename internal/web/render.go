@@ -155,7 +155,7 @@ type view struct {
 	Stylesheet string
 	// Scripts are this project's own, with the build on the end so a new one is
 	// a new URL. On every page: copy.js, dialog.js, media.js, passkey.js,
-	// select.js and the one that registers the service worker.
+	// reveal.js, select.js and the one that registers the service worker.
 	Scripts []string
 	// User is who is signed in, and empty when nobody is.
 	User string
@@ -363,6 +363,7 @@ func (h *handler) renderTemplate(w http.ResponseWriter, status int, page, name s
 		ownPrefix + "/media.js" + build,
 		ownPrefix + "/passkey.js" + build,
 		ownPrefix + "/register.js" + build,
+		ownPrefix + "/reveal.js" + build,
 		ownPrefix + "/select.js" + build,
 	}
 	v.Stylesheet = ownPrefix + "/stratus.css" + build

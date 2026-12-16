@@ -68,6 +68,7 @@ func (h *handler) shell() []string {
 		ownPrefix + "/dialog.js" + build,
 		ownPrefix + "/media.js" + build,
 		ownPrefix + "/register.js" + build,
+		ownPrefix + "/reveal.js" + build,
 		ownPrefix + "/select.js" + build,
 		ownPrefix + "/favicon.svg" + build,
 		ownPrefix + "/stratus.css" + build,
