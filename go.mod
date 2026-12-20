@@ -8,7 +8,7 @@ require (
 	github.com/emersion/go-webdav v0.8.0
 	github.com/evanoberholster/imagemeta v1.1.0
 	github.com/fxamacker/cbor/v2 v2.10.0
-	github.com/getsentry/sentry-go v0.50.0
+	github.com/getsentry/sentry-go v0.50.1
 	github.com/go-sql-driver/mysql v1.10.2
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/jackc/pgx/v5 v5.13.0
