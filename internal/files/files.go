@@ -53,11 +53,12 @@ type Service struct {
 	// gone is told that a path has stopped naming what it did, and is nil
 	// when nobody is listening. See WithGone.
 	gone func()
+	now  func() time.Time
 }
 
 // New wires the two seams together.
 func New(blobs storage.Storage, meta Database, opts ...Option) *Service {
-	s := &Service{blobs: blobs, meta: meta}
+	s := &Service{blobs: blobs, meta: meta, now: time.Now}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -93,6 +94,15 @@ func WithWatcher(fn func(db.File)) Option {
 // go on listing it (#630). Like the watcher, it must not block.
 func WithGone(fn func()) Option {
 	return func(s *Service) { s.gone = fn }
+}
+
+// WithClock replaces the clock everything here is stamped by -- a deletion, a
+// blob's key, an upload's expiry, the sweep's cutoff. Two deletions inside one
+// millisecond tie on deleted_at and are ordered by their batch, which is
+// random (#336), so a test that needs them in order has to say when each
+// happened (#650).
+func WithClock(now func() time.Time) Option {
+	return func(s *Service) { s.now = now }
 }
 
 // left tells whoever is listening for it that a path has gone.
@@ -326,7 +336,7 @@ func (s *Service) storeBlob(ctx context.Context, owner, path string, body io.Rea
 	// fails halfway has not destroyed the previous content. What it costs is
 	// one blob too many between here and the commit, and the commit is where
 	// the one that lost is dropped (#272).
-	key := newBlobKey(path, sniffedKind)
+	key := newBlobKey(path, sniffedKind, s.now())
 	digest := sha256.New()
 
 	whole := io.MultiReader(bytes.NewReader(head), body)
@@ -491,7 +501,7 @@ func (s *Service) Move(ctx context.Context, owner, from, to string) error {
 func (s *Service) Remove(ctx context.Context, owner, path string) error {
 	batch := rand.Text()
 	err := s.meta.Tx(ctx, func(r db.Repo) error {
-		return r.TrashTree(ctx, batch, owner, path, time.Now().UTC())
+		return r.TrashTree(ctx, batch, owner, path, s.now().UTC())
 	})
 	if err == nil {
 		s.left()

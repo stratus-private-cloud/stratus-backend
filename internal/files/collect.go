@@ -242,7 +242,7 @@ func (s *Service) Collect(ctx context.Context, olderThan time.Duration) (Collect
 	var done Collected
 	var orphans []db.File
 	var derivedKeys []storage.ObjectInfo
-	cutoff := time.Now().Add(-olderThan)
+	cutoff := s.now().Add(-olderThan)
 
 	for info, err := range s.blobs.List(ctx, "") {
 		if err != nil {
@@ -318,7 +318,7 @@ func (s *Service) Collect(ctx context.Context, olderThan time.Duration) (Collect
 			if filed == 0 {
 				return nil
 			}
-			return r.Trash(ctx, rand.Text(), unheld, time.Now().UTC())
+			return r.Trash(ctx, rand.Text(), unheld, s.now().UTC())
 		})
 		if err != nil {
 			return done, fmt.Errorf("move %d unaccounted blobs to the trash: %w", len(orphans), err)

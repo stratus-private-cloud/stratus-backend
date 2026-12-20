@@ -35,10 +35,10 @@ type fixture struct {
 // serve runs the real server over the real file layer on a loopback port, and
 // talks to it with a real SSH client: an adapter tested only against fakes
 // tests the fakes.
-func serve(t *testing.T) fixture {
+func serve(t *testing.T, opts ...files.Option) fixture {
 	t.Helper()
 	blobs, meta := filestest.Backends(t)
-	service := files.New(blobs, meta)
+	service := files.New(blobs, meta, opts...)
 	signer, err := sftp.HostKey(t.Context(), "", meta, time.Now())
 	if err != nil {
 		t.Fatal(err)

@@ -44,7 +44,7 @@ func (s *Service) BeginUpload(ctx context.Context, owner, path string, size int6
 	// a key that does not exist until somebody sends one. The key is best
 	// effort for a person reading a data directory (#123), and the kind on the
 	// row comes from the indexer either way.
-	key := newBlobKey(path, db.KindOther)
+	key := newBlobKey(path, db.KindOther, s.now())
 	storeID, err := s.blobs.StartUpload(ctx, key)
 	if err != nil {
 		return db.Upload{}, fmt.Errorf("start the upload of %q: %w", path, err)
@@ -64,7 +64,7 @@ func (s *Service) BeginUpload(ctx context.Context, owner, path string, size int6
 		StoreID:   storeID,
 		Digest:    digest,
 		MIMEType:  mimeType,
-		ExpiresAt: time.Now().Add(DefaultUploadTTL).UTC(),
+		ExpiresAt: s.now().Add(DefaultUploadTTL).UTC(),
 	}
 	if err := s.meta.PutUpload(ctx, u); err != nil {
 		// Nothing points at the upload the store just started, and nothing ever
@@ -127,7 +127,7 @@ func (s *Service) AppendUpload(ctx context.Context, owner, id string, offset int
 		}
 	}
 	u.Received = at
-	u.ExpiresAt = time.Now().Add(DefaultUploadTTL).UTC()
+	u.ExpiresAt = s.now().Add(DefaultUploadTTL).UTC()
 
 	// Saved even when the append failed: the offset it reported is where the
 	// store actually is, and forgetting it would make the client resend what
