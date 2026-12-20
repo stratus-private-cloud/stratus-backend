@@ -82,8 +82,8 @@ var byExtension = map[string]string{
 // The id stays random rather than a digest of the content. A digest is not
 // known until the body has been read, the storage port has no rename, and
 // nobody recovering files can tell the two apart.
-func newBlobKey(name string, sniffed db.Kind) string {
-	now := time.Now().UTC()
+func newBlobKey(name string, sniffed db.Kind, now time.Time) string {
+	now = now.UTC()
 	ext := extensionOf(name)
 
 	key := fmt.Sprintf("%s/%04d/%02d/%02d/%s",

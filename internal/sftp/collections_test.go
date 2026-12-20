@@ -5,10 +5,12 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 	"github.com/stratus-private-cloud/stratus-backend/internal/music"
 )
 
@@ -146,7 +148,13 @@ func TestTheGeneratedCollectionsAreReadOnly(t *testing.T) {
 
 func TestADeletionIsCopiedOutRestoredOrDestroyed(t *testing.T) {
 	t.Parallel()
-	f := serve(t)
+	// The trash lists newest first, and two deletions in one millisecond are
+	// in no order at all (#650).
+	start := time.Now()
+	var ticks atomic.Int64
+	f := serve(t, files.WithClock(func() time.Time {
+		return start.Add(time.Duration(ticks.Add(1)) * time.Second)
+	}))
 	f.put(t, "holiday/sunset.jpg", "orange", db.Media{Kind: db.KindImage})
 	f.put(t, "notes.txt", "remember", db.Media{Kind: db.KindOther})
 	for _, p := range []string{"holiday", "notes.txt"} {

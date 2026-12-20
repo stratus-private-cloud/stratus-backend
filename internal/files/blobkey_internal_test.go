@@ -35,7 +35,7 @@ func TestBlobKeyLayout(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			key := newBlobKey(tt.name, db.KindOther)
+			key := newBlobKey(tt.name, db.KindOther, time.Now())
 
 			segs := strings.Split(key, "/")
 			if len(segs) != 5 {
@@ -97,7 +97,7 @@ func TestBlobKeyPrefersWhatTheBytesSaid(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name+"/"+string(tt.sniffed), func(t *testing.T) {
 			t.Parallel()
-			key := newBlobKey(tt.name, tt.sniffed)
+			key := newBlobKey(tt.name, tt.sniffed, time.Now())
 			if kind, _, _ := strings.Cut(key, "/"); kind != tt.wantKind {
 				t.Errorf("newBlobKey(%q, %q) = %q, want it filed under %q",
 					tt.name, tt.sniffed, key, tt.wantKind)
@@ -117,8 +117,8 @@ func TestBlobKeysCannotDifferOnlyInCase(t *testing.T) {
 	t.Parallel()
 
 	// The same file twice, named as two operating systems would name it.
-	upper := newBlobKey("Photo.JPG", db.KindOther)
-	lower := newBlobKey("photo.jpg", db.KindOther)
+	upper := newBlobKey("Photo.JPG", db.KindOther, time.Now())
+	lower := newBlobKey("photo.jpg", db.KindOther, time.Now())
 	for _, key := range []string{upper, lower} {
 		if !strings.HasSuffix(key, ".jpg") {
 			t.Errorf("newBlobKey = %q, want a lowercased extension", key)
@@ -126,7 +126,7 @@ func TestBlobKeysCannotDifferOnlyInCase(t *testing.T) {
 	}
 
 	for range 100 {
-		key := newBlobKey("photo.jpg", db.KindOther)
+		key := newBlobKey("photo.jpg", db.KindOther, time.Now())
 		segs := strings.Split(key, "/")
 		for _, seg := range segs[:4] {
 			if strings.ToLower(seg) != seg {
