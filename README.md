@@ -26,7 +26,7 @@ of this file.
 |---|---|---|---|
 | WebDAV | files, photo backup, sync | rclone, Finder, Nautilus, FolderSync | **works** |
 | tus | resumable upload of large files | tus-js-client, TUSKit, tus-android-client | **works** ‡ |
-| SFTP | `/files/` and the generated collections over SSH, opt-in | Go's `pkg/sftp` client, in the test suite | **works** ◊ |
+| SFTP | `/files/` and the generated collections over SSH, opt-in | Go's `pkg/sftp` client, in the test suite; a real client once, by hand | **works** ◊ |
 | HTTP range | audio/video streaming, and a track transcoded on request | browsers, VLC, mpv | **works** |
 | HLS | films a player cannot take as they are, remuxed | Chromecast, Safari, VLC, the web UI's player | **works** § |
 | CalDAV | calendar events, tasks, journal entries | DAVx5, Thunderbird, iOS/macOS | **works** ¶ |
@@ -63,9 +63,10 @@ exist first, exactly as for a `PUT`.
 
 ◊ Off unless `STRATUS_SFTP` is `on`, and a second port to publish when it is
 — see [SFTP](#sftp). It is tested end to end with Go's client, which pipelines
-its writes as OpenSSH's does; the clients it was built for — ChromeOS's Files
-app, OpenSSH's `sftp`, WinSCP, FileZilla, Nautilus, rclone — have not been
-pointed at it yet, and neither has the shipped container.
+its writes as OpenSSH's does. A real client has been pointed at the shipped
+container once, by hand, on Fly, and it worked (#643); the clients it was
+built for — ChromeOS's Files app, OpenSSH's `sftp`, WinSCP, FileZilla,
+Nautilus, rclone — have not each been tried, and none is in the smoke suite.
 
 † The protocol works and is asserted end to end, up to and including streaming
 a track out of the shipped container. **No real client has been pointed at it
@@ -516,7 +517,9 @@ store, like everything else that is.
 
 **Publishing the port is the deployment's job.** `compose.yaml` maps
 `STRATUS_SFTP_HOST_PORT` (default `2222`) to it; on Fly it is a TCP service of
-its own in `fly.toml`, on anything behind an HTTP proxy it is a port the proxy
+its own in `fly.toml` — and one a shared IPv4 address does not carry, since
+Fly routes only HTTP on those, so it answers over IPv6 or on a dedicated
+IPv4 — and on anything behind an HTTP proxy it is a port the proxy
 does not see. Turning it on from the page without that opens a port nothing
 can reach.
 
