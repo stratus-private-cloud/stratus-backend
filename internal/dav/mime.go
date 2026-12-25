@@ -19,6 +19,7 @@ var pinned = map[string]string{
 	".webp": "image/webp",
 	".mp4":  "video/mp4",
 	".mov":  "video/quicktime",
+	".mp":   "video/mp4",
 	".mkv":  "video/x-matroska",
 	".webm": "video/webm",
 	".flac": "audio/flac",

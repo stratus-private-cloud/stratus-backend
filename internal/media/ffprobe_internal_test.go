@@ -22,6 +22,7 @@ var demuxerFor = map[string]string{
 	".mp4":  "mov",
 	".m4v":  "mov",
 	".mov":  "mov",
+	".mp":   "mov",
 	".mkv":  "matroska",
 	".webm": "matroska",
 	".avi":  "avi",

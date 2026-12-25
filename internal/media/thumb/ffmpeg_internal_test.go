@@ -232,7 +232,7 @@ func TestCanThumbnail(t *testing.T) {
 
 	const ordinary = 4 << 20 // a photograph, or a short clip
 
-	for _, name := range []string{"a.jpg", "b.JPEG", "c.png", "d.heic", "e.HEIF", "f.mp4", "g.mov", "h.mkv", "i.webm", "j.avi"} {
+	for _, name := range []string{"a.jpg", "b.JPEG", "c.png", "d.heic", "e.HEIF", "f.mp4", "g.mov", "h.mkv", "i.webm", "j.avi", "PXL_20240802_182257457.MP"} {
 		if !CanThumbnail(name, ordinary) {
 			t.Errorf("%s is offered no picture", name)
 		}

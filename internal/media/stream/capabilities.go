@@ -388,7 +388,7 @@ func fitTo(want int, allowed []int) []int {
 func containerOf(p string) string {
 	ext := strings.TrimPrefix(strings.ToLower(path.Ext(p)), ".")
 	switch ext {
-	case "m4a", "m4b", "m4p":
+	case "m4a", "m4b", "m4p", "mp":
 		return "mp4"
 	case "oga", "opus":
 		return "ogg"
