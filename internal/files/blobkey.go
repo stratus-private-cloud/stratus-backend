@@ -42,6 +42,7 @@ var byExtension = map[string]string{
 	"mp4": kindVideo, "mov": kindVideo, "m4v": kindVideo, "mkv": kindVideo,
 	"webm": kindVideo, "avi": kindVideo, "mpg": kindVideo, "mpeg": kindVideo,
 	"3gp": kindVideo, "wmv": kindVideo, "flv": kindVideo, "ts": kindVideo,
+	"mp": kindVideo,
 
 	"mp3": kindAudio, "flac": kindAudio, "m4a": kindAudio, "aac": kindAudio,
 	"ogg": kindAudio, "oga": kindAudio, "opus": kindAudio, "wav": kindAudio,

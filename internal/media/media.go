@@ -136,6 +136,9 @@ var byExtension = map[string]db.Kind{
 	// TypeScript file in equal measure -- that one is answered by its first
 	// bytes or not at all (#146).
 	".mts": db.KindVideo, ".m2ts": db.KindVideo, ".m2t": db.KindVideo,
+	// The movie half of a Pixel's motion photo, as Google Takeout and the
+	// phone's own folder name it: an MP4 by another extension.
+	".mp": db.KindVideo,
 }
 
 // KindFromExtension is what a name says a file is, and nothing for a name

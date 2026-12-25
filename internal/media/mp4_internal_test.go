@@ -212,7 +212,7 @@ func readFixture(t *testing.T, name string) []byte {
 func TestISOBMFFNames(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"holiday.mp4", "clip.MOV", "film.m4v"} {
+	for _, name := range []string{"holiday.mp4", "clip.MOV", "film.m4v", "PXL_20240802_182257457.MP"} {
 		if !isobmff(name) {
 			t.Errorf("%s is not claimed", name)
 		}

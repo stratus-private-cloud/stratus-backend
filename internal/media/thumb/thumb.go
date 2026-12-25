@@ -1009,7 +1009,7 @@ func decodableByFFmpeg(p string) bool {
 	switch strings.ToLower(path.Ext(p)) {
 	case ".heic", ".heif":
 		return true
-	case ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mpg", ".mpeg", ".wmv":
+	case ".mp4", ".mov", ".m4v", ".mp", ".mkv", ".webm", ".avi", ".mpg", ".mpeg", ".wmv":
 		return true
 	case ".mts", ".m2ts", ".m2t":
 		// AVCHD and its relatives, which the recipe learned to demux for this

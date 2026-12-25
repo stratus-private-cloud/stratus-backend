@@ -52,7 +52,7 @@ const maxMoov = 32 << 20
 // same box structure, which is also why HEIC is read through the mov demuxer.
 // Not .m4a: an audio file's metadata is in tags this does not read, and it is
 // megabytes rather than gigabytes, so there is nothing to win.
-var isobmffExtensions = []string{".mp4", ".m4v", ".mov"}
+var isobmffExtensions = []string{".mp4", ".m4v", ".mov", ".mp"}
 
 // fourccCodecs maps a sample entry onto the name ffprobe reports, because the
 // two paths write the same column and a row must not say which one produced it.

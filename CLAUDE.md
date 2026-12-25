@@ -2433,7 +2433,7 @@ Restraint here is principle 3, not laziness:
 
   Two rules keep those from becoming a second, worse ffprobe. **They answer only
   for the containers they can read whole-heartedly** -- `.mp4`, `.m4v`, `.mov`,
-  `.mkv` and `.webm`; AVI, WMV and MPEG-TS are copied and probed while they are
+  `.mp` (the movie half of a Pixel motion photo), `.mkv` and `.webm`; AVI, WMV and MPEG-TS are copied and probed while they are
   small enough, and `.m4a` is the same box structure as an MP4 but has nothing
   to win. And **it never guesses**: a codec whose fourcc is not in its table, a
   duration the header does not state, a box that does not parse, and the file
