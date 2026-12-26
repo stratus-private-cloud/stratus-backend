@@ -89,3 +89,29 @@ func TestALockIsGivenBackAndRefreshed(t *testing.T) {
 		t.Error("a token that was unlocked still refreshes")
 	}
 }
+
+// TestARequestKeepsItsLockForAsLongAsItRuns is #677: the lock a write takes
+// for itself lasted a minute and nothing renewed it, so an upload longer than
+// that let a second writer in.
+func TestARequestKeepsItsLockForAsLongAsItRuns(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	f := &fileSystem{locks: MemoryLocks(), now: func() time.Time { return now }}
+
+	release, _, err := f.lockForTheRequest(t.Context(), "/film.mkv", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(time.Hour)
+	if _, status, lerr := f.lockForTheRequest(t.Context(), "/film.mkv", ""); !errors.Is(lerr, xnet.ErrLocked) {
+		t.Fatalf("a second writer an hour in = %d, %v; want ErrLocked", status, lerr)
+	}
+
+	release()
+	again, _, err := f.lockForTheRequest(t.Context(), "/film.mkv", "")
+	if err != nil {
+		t.Fatalf("a writer after the first ended: %v", err)
+	}
+	again()
+}

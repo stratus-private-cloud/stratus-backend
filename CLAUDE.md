@@ -3379,6 +3379,15 @@ Restraint here is principle 3, not laziness:
   `db.Locks`, its three driver implementations and its conformance suite are
   about two thousand lines that are not there any more.
 
+  **One thing was left behind by that removal, and it was a bug** (#677).
+  The lock a write with no `If` takes for itself is a created lock and not a
+  held node, and it kept the row's one-minute lease after the heartbeat that
+  renewed it had gone: a `PUT` longer than a minute lost its own lock and a
+  second writer was let in over it. It has no timeout now -- the one lock
+  that may have none, by `ForTheRequest` -- since the request ending gives it
+  back and the process dying takes it along. A client's `LOCK` with no
+  timeout is still refused.
+
   It also took `lock_guard` with it (#244), which existed because two creations
   that cover each other could both commit at `READ COMMITTED` -- a race between
   two transactions, and there are no transactions in a map.
