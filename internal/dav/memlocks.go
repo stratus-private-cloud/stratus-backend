@@ -43,7 +43,9 @@ func MemoryLocks() lockSystem {
 func (m *memLocks) Create(_ context.Context, now time.Time, details LockDetails) (string, error) {
 	// RFC 4918 allows a lock with no timeout and this server asks for none: a
 	// lock nothing can outlast is a resource nobody can ever write again.
-	if details.Duration <= 0 {
+	// The one a request takes for itself is the exception, since the request
+	// ending is what gives it back.
+	if details.Duration <= 0 && !details.ForTheRequest {
 		return "", xnet.ErrForbidden
 	}
 	return m.ls.Create(now, details.LockDetails)

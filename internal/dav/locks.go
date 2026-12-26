@@ -68,11 +68,8 @@ type lockSystem interface {
 // A client's LOCK is a claim meant to survive this request, this process and
 // the next deploy, and it is the client that gives it back. The lock a PUT
 // takes so that somebody else's write is refused belongs to the request: it is
-// held while the request runs, renewed as it goes, and let go when it ends.
-//
-// In memory the distinction did not exist and did not need to, because a held
-// node cannot expire and a process that dies takes every lock it knew with it.
-// In a table both facts stop being true at once.
+// held while the request runs and let go when it ends, and it has no timeout
+// (#677), which is the one lock here that may have none.
 type LockDetails struct {
 	xnet.LockDetails
 	// ForTheRequest marks the second kind.
@@ -514,21 +511,23 @@ func (f *fileSystem) holdBriefly(ctx context.Context, now time.Time, path string
 	return f.locks.Create(ctx, now, LockDetails{
 		LockDetails: xnet.LockDetails{
 			Root:      path,
-			Duration:  briefLock,
+			Duration:  forTheRequest,
 			ZeroDepth: true,
 		},
 		ForTheRequest: true,
 	})
 }
 
-// briefLock is how long the lock a request takes on its own behalf lasts
-// without being renewed.
+// forTheRequest is the duration of the lock a request takes on its own
+// behalf, which is none: x/net reads a negative one as a lock that does not
+// expire.
 //
-// It is released when the request ends, and renewed while the request runs, so
-// this is only what an instance that died mid-write leaves behind: a minute of
-// 423 on that one path. Long enough that the renewal has several chances to
-// land, short enough that nobody waits on a process that is not coming back.
-const briefLock = time.Minute
+// It was a minute, said to be renewed while the request ran, and nothing
+// renewed it (#677): a PUT longer than that lost its own lock and a second
+// writer was let in over it. The minute was the lease a row needed, for the
+// instance that died mid-write; in memory the lock dies with the process, and
+// a request that ends lets go of its own.
+const forTheRequest = -1
 
 // lockStatus maps the lock system's refusals onto the wire, as RFC 4918 9.10.6
 // and the LockSystem documentation agree they should be.
