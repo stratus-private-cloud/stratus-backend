@@ -60,6 +60,7 @@ func RunFiles(t *testing.T, newFiles func(t *testing.T) db.Files) {
 		{"a file may not replace a directory", fileOverDirectory},
 		{"a directory in use is not deleted", deleteBusyDirectory},
 		{"a directory moves with everything under it", moveTree},
+		{"a directory whose path is not ASCII moves the same way", moveTreeNotASCII},
 		{"a directory cannot move inside itself", moveIntoItself},
 		{"every blob key is reachable", blobKeys},
 	}
@@ -949,6 +950,45 @@ func moveTree(t *testing.T, s db.Files) {
 	}
 	if after.BlobKey != deep.BlobKey {
 		t.Errorf("BlobKey = %q, want it untouched: moving a row must not move a blob", after.BlobKey)
+	}
+}
+
+// moveTreeNotASCII is the same move with accents in the way (#654). The
+// statement cuts the old prefix off each path by position, and a position in
+// SQL is a character while len() in Go is a byte: every character of more than
+// one byte in the old path ate one more character of what followed it, the
+// slash first.
+func moveTreeNotASCII(t *testing.T, s db.Files) {
+	for _, dir := range []string{"música", "música/vídeos", "música/vídeos/año"} {
+		if _, err := s.CreateDir(t.Context(), owner, dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, s, file("música/vídeos/clip.mp4"))
+	put(t, s, file("música/vídeos/año/otro.mp4"))
+
+	// The folder itself, and then one whose only accent is in an ancestor: the
+	// prefix is the whole path either way.
+	moves := []struct{ from, to string }{
+		{"música/vídeos", "música/videos"},
+		{"música/videos", "música/films"},
+	}
+	for _, m := range moves {
+		if err := s.MoveFile(t.Context(), owner, m.from, m.to); err != nil {
+			t.Fatalf("moving %q to %q = %v", m.from, m.to, err)
+		}
+	}
+
+	if got := paths(t, s, "música/films"); !slices.Equal(got, []string{"música/films/año", "música/films/clip.mp4"}) {
+		t.Errorf("listing the moved directory = %v", got)
+	}
+	if got := paths(t, s, "música/films/año"); !slices.Equal(got, []string{"música/films/año/otro.mp4"}) {
+		t.Errorf("listing the moved subdirectory = %v", got)
+	}
+	for _, path := range []string{"música/films/clip.mp4", "música/films/año/otro.mp4"} {
+		if _, err := s.FileByPath(t.Context(), owner, path); err != nil {
+			t.Errorf("%q is not there after the move: %v", path, err)
+		}
 	}
 }
 

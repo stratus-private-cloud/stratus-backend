@@ -953,7 +953,7 @@ func (r *repo) MoveFile(ctx context.Context, owner, from, to string) error {
 		return err
 	}
 
-	if _, err := r.q.ExecContext(ctx, moveTree, to, len(from)+1, owner, sqlutil.Under(from)); err != nil {
+	if _, err := r.q.ExecContext(ctx, moveTree, to, sqlutil.After(from), owner, sqlutil.Under(from)); err != nil {
 		return fmt.Errorf("move the contents of %q to %q: %w", from, to, mapErr(err))
 	}
 	return nil

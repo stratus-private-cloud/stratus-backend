@@ -34,6 +34,7 @@ import (
 	"iter"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 )
@@ -218,6 +219,14 @@ func CheckAffected(ctx context.Context, q Querier, result sql.Result,
 // be stated in the SQL -- `LIKE ? ESCAPE '\'` -- because SQLite has no default
 // one and PostgreSQL's is a backslash only until somebody changes it.
 const LikeEscape = `\`
+
+// After is where what follows dir begins in a path under it, as substr counts:
+// from one, and in characters. len() counts bytes, and with it every character
+// of more than one byte in dir ate one more of what came after it, the slash
+// first (#654).
+func After(dir string) int {
+	return utf8.RuneCountInString(dir) + 1
+}
 
 // Under turns a directory path into a LIKE pattern matching everything beneath
 // it, escaped the same way Contains escapes a search term.
