@@ -178,6 +178,17 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 
+	// Every byte is here and the upload still is: the PATCH that brought the
+	// last one could not finish it (#656). A client told the full offset has
+	// nothing left to send and takes it for a file, so this is where it is
+	// finished, or where the client learns it was not.
+	if u.Size >= 0 && u.Received == u.Size {
+		if _, cerr := h.files.CompleteUpload(r.Context(), owner, id); cerr != nil {
+			writeErr(w, r, cerr)
+			return
+		}
+	}
+
 	// An offset a proxy cached would be a client writing over itself.
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Upload-Offset", strconv.FormatInt(u.Received, 10))

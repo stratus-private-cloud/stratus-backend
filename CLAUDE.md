@@ -1363,6 +1363,17 @@ Nothing else will ever collect an abandoned upload -- the sweep cannot see one
 -- so `files.CollectUploads` runs beside it on the same tick, and the deadline
 it enforces is the one the client was told.
 
+**A completion that failed can be asked again, and a `HEAD` asks** (#656).
+Every byte has arrived by then, so the failure is the server's and the client
+has nothing left to send: the row used to stay behind at its full offset, over
+an object deleted on the way out, and `stratus-app` read that as a photograph
+backed up. Now nothing is thrown away when the row cannot be committed, an
+object already at the upload's key is an earlier attempt that published it, and
+a `HEAD` on an upload with every byte finishes it or answers the error.
+Completing runs under a context the request cannot cancel, since a client
+hanging up after its last byte is the ordinary way to stop it halfway. An
+upload nobody comes back to is collected with the object it became.
+
 **A deleted file is a row too, in `trash`** (#274), and for a reason that is
 worth being exact about. The alternative was a `deleted_at` on `files`, and it
 is the more expensive one: the unique index is `(owner_id, path)`, so deleting
