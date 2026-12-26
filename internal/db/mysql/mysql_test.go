@@ -15,6 +15,7 @@ import (
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/dbtest"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/mysql"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
 )
 
 // dsnEnv points at a database the test user can create others beside; every
@@ -28,6 +29,13 @@ const dsnEnv = "STRATUS_TEST_MYSQL_DSN"
 func TestConformance(t *testing.T) {
 	t.Parallel()
 	dbtest.Run(t, newStore)
+}
+
+// TestNoRowUnderAFolderThatLeft is the file layer's rule over this engine's
+// own transactions (#673).
+func TestNoRowUnderAFolderThatLeft(t *testing.T) {
+	t.Parallel()
+	filestest.NoRowUnderAFolderThatLeft(t, newStore(t))
 }
 
 func newStore(t *testing.T) db.Store {

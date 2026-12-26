@@ -26,6 +26,7 @@ import (
 	"io"
 	pathpkg "path" // "path" is a parameter name through most of this file.
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
@@ -54,11 +55,14 @@ type Service struct {
 	// when nobody is listening. See WithGone.
 	gone func()
 	now  func() time.Time
+	// tree keeps a row being added apart from a tree being moved or removed.
+	// See adding.
+	tree *sync.RWMutex
 }
 
 // New wires the two seams together.
 func New(blobs storage.Storage, meta Database, opts ...Option) *Service {
-	s := &Service{blobs: blobs, meta: meta, now: time.Now}
+	s := &Service{blobs: blobs, meta: meta, now: time.Now, tree: &sync.RWMutex{}}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -236,7 +240,7 @@ func (s *Service) write(ctx context.Context, owner, path string, body io.Reader,
 	}
 
 	var superseded string
-	err = s.meta.Tx(ctx, func(r db.Repo) error {
+	err = s.adding(ctx, func(r db.Repo) error {
 		stored, replaced, perr := s.replace(ctx, r, f)
 		if perr != nil {
 			return perr
@@ -454,7 +458,7 @@ func (s *Service) Mkdir(ctx context.Context, owner, path string) (db.File, error
 	}
 
 	var dir db.File
-	err := s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.adding(ctx, func(r db.Repo) error {
 		if err := s.requireParent(ctx, r, owner, path); err != nil {
 			return err
 		}
@@ -472,7 +476,7 @@ func (s *Service) Mkdir(ctx context.Context, owner, path string) (db.File, error
 // makes it safe -- a rewrite that stopped halfway would leave the rest of the
 // tree pointing at a parent that no longer exists.
 func (s *Service) Move(ctx context.Context, owner, from, to string) error {
-	err := s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.moving(ctx, func(r db.Repo) error {
 		if err := s.requireParent(ctx, r, owner, to); err != nil {
 			return err
 		}
@@ -500,7 +504,7 @@ func (s *Service) Move(ctx context.Context, owner, from, to string) error {
 // and it would put back the second copy of everything that #273 removed.
 func (s *Service) Remove(ctx context.Context, owner, path string) error {
 	batch := rand.Text()
-	err := s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.moving(ctx, func(r db.Repo) error {
 		return r.TrashTree(ctx, batch, owner, path, s.now().UTC())
 	})
 	if err == nil {
@@ -538,6 +542,31 @@ func removeTree(ctx context.Context, r db.Repo, owner, path string) ([]db.File, 
 		return nil, err
 	}
 	return append(rows, f), nil
+}
+
+// adding is a transaction that puts rows in the tree, and moving one that
+// renames or removes a directory with everything under it. The two exclude
+// each other (#673): the parent check below is a plain read, so on PostgreSQL
+// and MySQL a row could be committed under a folder that was renamed or
+// deleted between the check and the commit, and be in no listing afterwards.
+// SQLite's single writer hid it.
+//
+// A lock here and not FOR UPDATE on the parent: the statement that rewrites a
+// subtree has already chosen its rows when it waits for that lock, so the row
+// added meanwhile stays behind at the old path all the same. It is one
+// process's lock, which principle 6 makes enough everywhere but the seconds of
+// a rolling deploy. Held for the transaction only, never while bytes are on
+// their way to the store.
+func (s *Service) adding(ctx context.Context, fn func(db.Repo) error) error {
+	s.tree.RLock()
+	defer s.tree.RUnlock()
+	return s.meta.Tx(ctx, fn)
+}
+
+func (s *Service) moving(ctx context.Context, fn func(db.Repo) error) error {
+	s.tree.Lock()
+	defer s.tree.Unlock()
+	return s.meta.Tx(ctx, fn)
 }
 
 // requireParent is the half of the tree invariant that stays in Go: a row whose

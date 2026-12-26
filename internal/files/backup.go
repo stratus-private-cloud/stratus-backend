@@ -125,7 +125,7 @@ func (s *Service) BackUp(ctx context.Context, owner, dir, scratch string, now ti
 		OwnerID: owner, Path: path, BlobKey: key,
 		Size: stored.Size, MTime: stored.ModTime, ETag: etag(digest), MIMEType: backupType,
 	}
-	err = s.meta.Tx(ctx, func(r db.Repo) error {
+	err = s.adding(ctx, func(r db.Repo) error {
 		// The folder is made if it is not there, as a restore makes one: it
 		// is a setting, and nobody should have to create it first.
 		if perr := restoreParents(ctx, r, owner, path); perr != nil {

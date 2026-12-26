@@ -1657,6 +1657,21 @@ price rather than on principle:
 What it buys against all that is a backstop in the database for a bug in the one
 package that writes rows. Worth revisiting if a second writer appears.
 
+**And the Go half holds a lock, because its check is only a read** (#673).
+`requireParent` runs inside the write's transaction, but nothing stopped a
+rename or a delete of that folder committing between the check and the
+insert: on PostgreSQL and MySQL the row then landed under a parent that was
+gone, in no listing, and SQLite's single writer had hidden it.
+`files.Service` keeps the two apart with a read-write lock around the
+transaction -- `adding` for what puts rows in the tree, `moving` for `Move`
+and `Remove` -- and never around the bytes, so a long upload holds up a
+rename only for its commit. `FOR UPDATE` on the parent was the SQL answer and
+does not work: the statement rewriting a subtree has chosen its rows by the
+time it waits for that lock, so the row added meanwhile stays at the old
+path. One process's lock, which principle 6 makes enough except for the
+seconds two overlap in a rolling deploy. `filestest.NoRowUnderAFolderThatLeft`
+races the two in each engine's own tests.
+
 One cost that does not count today and will: SQLite has no `ALTER TABLE ADD
 CONSTRAINT`, so adding the constraint after a release means rebuilding the table,
 and the `PRAGMA foreign_keys=OFF` that needs is silently ignored inside a

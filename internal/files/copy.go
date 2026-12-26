@@ -200,7 +200,7 @@ func (s *Service) copyOne(ctx context.Context, owner string, step copyStep) (db.
 func (s *Service) commitCopies(ctx context.Context, owner, to string, rows []db.File) ([]string, error) {
 	var orphaned []string
 
-	err := s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.adding(ctx, func(r db.Repo) error {
 		switch _, err := r.FileByPath(ctx, owner, to); {
 		case err == nil:
 			// RFC 4918 9.8.4: an overwrite replaces the destination, it does
