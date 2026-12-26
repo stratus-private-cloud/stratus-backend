@@ -619,6 +619,16 @@ Hard constraints, in the same spirit as the rest of the project:
   the composition root, so a caller that forgot it would not lose the defence
   with nothing to show for it. No synchroniser token, so no new form can forget
   to carry one.
+- **A form has a ceiling, wired in the same place** (#662): every `POST`
+  is read whole, up to 1 MiB, before its handler sees it, and one past that is
+  a `413`. It was nothing at all -- and the login reads its form before there
+  is a session, so a multipart body cost anybody who asked 32 MB of memory and
+  whatever else it weighed in `/tmp`. Read there rather than left to each
+  handler because half of them use `PostFormValue`, which swallows the error:
+  an oversized login would have been answered as a wrong password. **The two
+  that carry a file are named, and everything else is bounded** -- the upload
+  and the share target stream into the blob store -- so a new form cannot
+  forget; they are told apart by the pattern the mux matched.
 - **A page and a WebDAV collection at one URL** (#279): `/files/` is both, and
   the half that answers is chosen by the method in the composition root. What
   that cost the UI is one branch -- `signedIn` answers a challenge rather than
