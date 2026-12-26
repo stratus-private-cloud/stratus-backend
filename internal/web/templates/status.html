@@ -121,7 +121,7 @@
 
     {{with .Sweep}}
     <dt class="col-sm-4 fw-normal text-body-secondary">Last sweep</dt>
-    <dd class="col-sm-8" data-sweep>{{if .Pending}}<span class="text-body-secondary">not yet since the start</span>{{else}}{{.At}}<span class="text-body-secondary small"> · {{.Freed}} freed{{if .Emptied}} · {{.Emptied}} out of the trash{{end}}{{if .Deleted}} · {{.Deleted}} orphans deleted{{end}}{{if .Unaccounted}} · {{.Unaccounted}} unaccounted for{{end}}{{if .Uploads}} · {{.Uploads}} abandoned uploads{{end}}</span>{{with .Err}}
+    <dd class="col-sm-8" data-sweep>{{if .Pending}}<span class="text-body-secondary">not yet</span>{{else}}{{.At}}<span class="text-body-secondary small"> · {{.Freed}} freed{{if .Emptied}} · {{.Emptied}} out of the trash{{end}}{{if .Deleted}} · {{.Deleted}} orphans deleted{{end}}{{if .Unaccounted}} · {{.Unaccounted}} unaccounted for{{end}}{{if .Uploads}} · {{.Uploads}} abandoned uploads{{end}}</span>{{with .Err}}
       <span class="d-block text-warning-emphasis small">{{.}}</span>{{end}}{{end}}</dd>
     {{end}}
 

@@ -1396,6 +1396,17 @@ what is held -- and the pages and `/status` say the trash is held rather than
 quoting a number of days. It is `never` and not `0` because `0` switches the
 other intervals off.
 
+**The collector's clock is the last pass's and not the process's** (#657). It
+was a ticker counted from the start, so a machine that stops when idle or is
+deployed every day never lived through the interval and never emptied the
+trash, collected an upload or swept at all. The pass is now written down --
+`STRATUS_GC_LAST`, a row beside the settings as the SFTP host key is -- and
+asked about at the start and every hour, the shape the backup already had. An
+install with nothing written down starts counting rather than sweeping: a
+database that has just met a store is the moment a sweep is most likely to be
+looking at somebody else's objects. A pass with a part that failed is still
+the last pass, or a store that refuses would be asked every hour.
+
 What the move costs is the cascades: `media`, `track_annotations` and
 `playlist_entries` hang off `files(id)`, so the extracted metadata, the stars
 and the playlist entries go with the row. They went with a delete before this

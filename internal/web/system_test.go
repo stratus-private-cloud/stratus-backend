@@ -41,7 +41,7 @@ func TestStatusSaysWhatItRunsOn(t *testing.T) {
 		"200.0 MiB of 512.0 MiB", "load 0.10 0.20 0.30",
 		"linux/arm64", "kernel 6.12.1", "go1.27.3",
 		"Room for scratch", "3.0 GiB",
-		"not yet since the start",
+		"not yet",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the status page does not say %q:\n%s", want, between(body, "System"))

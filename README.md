@@ -587,7 +587,11 @@ everything here does — and finds the blobs no row points at. It is the net
 under the cases nobody was left to announce: a process killed between the
 bytes and the row, a tidy-up the store refused, a thumbnail whose generator
 has moved on, or something that arrived in the store by another road. Daily,
-because that is what a net is for.
+because that is what a net is for — and a day since the last one, not since
+the server started: when it last ran is kept in the database, so a machine
+that sleeps when nobody is using it, as the `fly.toml` here does, sweeps the
+next time it is awake and a pass is due. A machine that is never awake does no
+background work at all, and that includes the trash's thirty days.
 
 **What it finds goes to the trash rather than being destroyed**, under
 "Unaccounted for", and that is the answer to the thing a sweep is frightening
