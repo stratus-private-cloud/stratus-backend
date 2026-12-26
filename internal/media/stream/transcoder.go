@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -85,7 +86,10 @@ func (t *Transcoder) run(ctx context.Context, f db.File, args func(url string) [
 		return nil, fmt.Errorf("ffmpeg: %w", err)
 	}
 
-	out := &transcodeOutput{r: bufio.NewReaderSize(stdout, 32<<10), cmd: cmd, release: release}
+	out := &transcodeOutput{
+		r: bufio.NewReaderSize(stdout, 32<<10), cmd: cmd, release: release,
+		alive: func() bool { return ctx.Err() == nil }, said: stderr.String,
+	}
 	if _, err := out.r.Peek(1); err != nil {
 		_ = out.Close()
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
@@ -143,9 +147,37 @@ type transcodeOutput struct {
 	cmd     *exec.Cmd
 	release func()
 	once    sync.Once
+	// alive is whether anybody still wants the output, and said what ffmpeg
+	// wrote to stderr.
+	alive  func() bool
+	said   func() string
+	waited sync.Once
+	exit   error
 }
 
-func (o *transcodeOutput) Read(p []byte) (int, error) { return o.r.Read(p) }
+// Read is ffmpeg's output, and the end of it is only the end when ffmpeg says
+// so (#660). A process that dies -- killed for memory, its read of the source
+// failing -- closes its pipe like one that finished, so what had been read
+// looked whole: a re-encoded segment was cached cut short and the film
+// stumbled at the same six seconds for a week.
+func (o *transcodeOutput) Read(p []byte) (int, error) {
+	n, err := o.r.Read(p)
+	if !errors.Is(err, io.EOF) || !o.alive() {
+		return n, err
+	}
+	if werr := o.wait(); werr != nil {
+		if msg := strings.TrimSpace(o.said()); msg != "" {
+			return n, fmt.Errorf("ffmpeg: %s: %w", msg, werr)
+		}
+		return n, fmt.Errorf("ffmpeg: %w", werr)
+	}
+	return n, err
+}
+
+func (o *transcodeOutput) wait() error {
+	o.waited.Do(func() { o.exit = o.cmd.Wait() })
+	return o.exit
+}
 
 // Close stops ffmpeg if it is still going and gives its slot back. A process
 // that was killed exits with an error, which is what was asked for and not
@@ -153,7 +185,7 @@ func (o *transcodeOutput) Read(p []byte) (int, error) { return o.r.Read(p) }
 func (o *transcodeOutput) Close() error {
 	o.once.Do(func() {
 		o.release()
-		_ = o.cmd.Wait()
+		_ = o.wait()
 	})
 	return nil
 }

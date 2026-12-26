@@ -3238,7 +3238,11 @@ Restraint here is principle 3, not laziness:
   seconds, since re-encoding makes its own keyframe and an exact seek decodes
   forward to it; each is kept as a derived blob named `cache-`, which the sweep
   collects a week after it was written whatever its parent is doing, because
-  a film re-encoded is gigabytes. **HDR is tone-mapped to SDR**, HLG and PQ,
+  a film re-encoded is gigabytes. **Only what an ffmpeg that finished wrote
+  is kept** (#660): a process that dies closes its pipe like one that is done,
+  so the end of ffmpeg's output is an error unless its exit status agrees --
+  in the one reader all three uses share -- and half a segment is no longer
+  stored to be served for the week. **HDR is tone-mapped to SDR**, HLG and PQ,
   with the colour the indexer read declared by `setparams` -- zscale finds no
   path from a frame whose colour is unstated -- and Dolby Vision profile 5 is
   not offered. The box turns with the picture, so an upright phone film stays

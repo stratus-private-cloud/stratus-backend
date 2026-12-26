@@ -251,3 +251,47 @@ func readAll(t *testing.T, enc *Encoder, f db.File, e Encode, s Segment) []byte 
 	}
 	return b
 }
+
+// scriptFFmpeg is a script in ffmpeg's place, for what a process does on the
+// way out rather than for what it encodes.
+func scriptFFmpeg(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// TestASegmentFromAnFFmpegThatDiedIsNotKept is #660. A process that dies
+// closes its pipe like one that finished, so half a segment was read as a
+// whole one, kept, and served from the store for a week.
+func TestASegmentFromAnFFmpegThatDiedIsNotKept(t *testing.T) {
+	t.Parallel()
+	blobs, err := disk.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = blobs.Close() })
+	encoder := func(script string) *Encoder {
+		tr := newTranscoder(scriptFFmpeg(t, script), loopback(t), 1)
+		return &Encoder{tr: tr, blobs: blobs, slots: make(chan struct{}, 1), threads: 1}
+	}
+	f := db.File{Path: "film.mkv", BlobKey: "film.mkv"}
+	s := EncodedSegments(time.Second)[0]
+
+	_, err = encoder("printf 'half a segment'\necho 'Killed' >&2\nexit 137").Segment(t.Context(), f, Encode{}, s)
+	if err == nil || !strings.Contains(err.Error(), "Killed") {
+		t.Fatalf("Segment = %v, want what ffmpeg died of", err)
+	}
+	for info, lerr := range blobs.List(t.Context(), "") {
+		t.Errorf("the store kept %q (%v) of a segment that was never whole", info.Key, lerr)
+	}
+
+	// And one that finished is kept as before: the next ask is the store's,
+	// which a script that fails proves.
+	whole := readAll(t, encoder("printf 'a whole segment'"), f, Encode{}, s)
+	if again := readAll(t, encoder("exit 1"), f, Encode{}, s); string(again) != string(whole) || string(whole) != "a whole segment" {
+		t.Errorf("a finished segment was not kept: %q then %q", whole, again)
+	}
+}
