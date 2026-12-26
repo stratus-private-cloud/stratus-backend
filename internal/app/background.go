@@ -606,9 +606,10 @@ const restartPause = time.Minute
 // keepRunning runs fn and starts it again when it panics, until ctx ends or fn
 // returns.
 //
-// Nothing else recovers a panic in a goroutine: without this, one file that
-// trips the indexer would take every surface down with it, and the restart
-// would find the same file and do it again.
+// Nothing else recovers a panic in a goroutine, so without this one would take
+// every surface down with it. It is the net and not the answer: a file that
+// trips a reader is recovered where it is read and given a verdict (#659),
+// since starting the loop again finds the same file at the head of the queue.
 func keepRunning(ctx context.Context, task string, pause time.Duration, fn func()) {
 	for panicked(task, fn) {
 		select {

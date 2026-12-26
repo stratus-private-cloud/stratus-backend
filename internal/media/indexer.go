@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
@@ -275,15 +276,7 @@ func (i *Indexer) index(ctx context.Context, f db.File) attempt {
 }
 
 func (i *Indexer) indexFrom(ctx context.Context, f db.File, held io.ReadSeeker) attempt {
-	var m db.Media
-	var err error
-	if held != nil {
-		if _, err = held.Seek(0, io.SeekStart); err == nil {
-			m, err = i.extractFrom(ctx, held, f)
-		}
-	} else {
-		m, err = i.extract(ctx, f)
-	}
+	m, err := i.read(ctx, f, held)
 	m.FileID = f.ID
 	m.IndexedAt = time.Now()
 	m.Version = Version
@@ -301,6 +294,29 @@ func (i *Indexer) indexFrom(ctx context.Context, f db.File, held io.ReadSeeker) 
 		m.Error = err.Error()
 	}
 	return attempt{media: m, path: f.Path, err: err}
+}
+
+// read is the extraction with a panic in it turned into the file's verdict
+// (#659). The parsers here read whatever somebody uploaded, and the only
+// recover used to be the loop's: it started the pass again a minute later
+// with the same file at the head of the queue, so one file that tripped a
+// reader stopped the indexing, the pictures, the content and the faces of
+// everything behind it.
+func (i *Indexer) read(ctx context.Context, f db.File, held io.ReadSeeker) (m db.Media, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.ErrorContext(ctx, "panic reading a file",
+				"path", f.Path, "err", fmt.Sprint(p), "stack", string(debug.Stack()))
+			m, err = db.Media{}, fmt.Errorf("panicked while reading: %v", p)
+		}
+	}()
+	if held == nil {
+		return i.extract(ctx, f)
+	}
+	if _, err = held.Seek(0, io.SeekStart); err != nil {
+		return db.Media{}, err
+	}
+	return i.extractFrom(ctx, held, f)
 }
 
 // extract reads the file once, through one reader.

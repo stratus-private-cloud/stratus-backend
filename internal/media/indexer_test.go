@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
 const owner = "edu"
@@ -341,5 +343,54 @@ func TestARowTheDatabaseRefusesDoesNotStopTheBatch(t *testing.T) {
 	}
 	if n, _ := ix.IndexBatch(t.Context(), time.Now()); n != 0 {
 		t.Errorf("a second batch indexed %d, want the refused file not back at the head", n)
+	}
+}
+
+// tripped is a store whose object at key panics whoever reads it, which is
+// what a parser does over bytes it was not written for.
+type tripped struct {
+	storage.Storage
+	key string
+}
+
+type trippedBody struct{ io.ReadCloser }
+
+func (trippedBody) Read([]byte) (int, error) { panic("index out of range") }
+
+func (s tripped) Get(ctx context.Context, key string, rng storage.Range) (io.ReadCloser, storage.ObjectInfo, error) {
+	body, info, err := s.Storage.Get(ctx, key, rng)
+	if err == nil && key == s.key {
+		body = trippedBody{body}
+	}
+	return body, info, err
+}
+
+// TestAFileThatPanicsAReaderDoesNotStopTheBatch is #659: the only recover was
+// the loop's, which started the pass again with the same file at the head of
+// the queue, so nothing behind it was ever read.
+func TestAFileThatPanicsAReaderDoesNotStopTheBatch(t *testing.T) {
+	t.Parallel()
+	blobs, meta := filestest.Backends(t)
+	plain := files.New(blobs, meta)
+	bad := write(t, plain, "a.txt", []byte("one"), "text/plain")
+	good := write(t, plain, "b.txt", []byte("two"), "text/plain")
+	tmp, err := TempDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix := NewIndexer(files.New(tripped{Storage: blobs, key: bad.BlobKey}, meta), meta, tmp, "ffprobe-does-not-exist")
+
+	if n, berr := ix.IndexBatch(t.Context(), time.Now()); berr != nil || n != 2 {
+		t.Fatalf("IndexBatch = %d, %v, want a verdict on both", n, berr)
+	}
+	if after, gerr := meta.MediaByFile(t.Context(), good.ID); gerr != nil || after.Version != Version || after.Error != "" {
+		t.Errorf("the file after the one that panicked = %+v, %v; want it indexed", after, gerr)
+	}
+	got, err := meta.MediaByFile(t.Context(), bad.ID)
+	if err != nil || !strings.Contains(got.Error, "panicked while reading") {
+		t.Errorf("the file that panicked = %+v, %v; want a row saying so", got, err)
+	}
+	if n, _ := ix.IndexBatch(t.Context(), time.Now()); n != 0 {
+		t.Errorf("a second batch indexed %d, want the file that panicked not back at the head", n)
 	}
 }

@@ -3499,6 +3499,17 @@ Restraint here is principle 3, not laziness:
   take the process down. Inside a recover the SDK cuts the stack at the panic,
   so the issue points at the line that panicked.
 
+  **A file that panics a reader is a verdict on the file, not a loop
+  restarted** (#659). `keepRunning` alone meant the pass came back with the
+  same file at the head of its queue, and the indexing, the pictures, the
+  content and the faces all hang off that one loop. So the extraction
+  (`Indexer.read`) and the decode in `internal/media/thumb` (`guarded`) each
+  recover around one file: the row says it panicked, or the thumbnail is
+  refused like any other the build cannot draw, and the stack is logged
+  there. A reader handed a picture that panics is its own failure and writes
+  nothing about the file. `keepRunning` is still under them, for what is not
+  one file's.
+
   **The budget is ours because the free tier has none to set**: the same
   message and error once an hour, thirty events an hour in all. It is off by
   default, which for a self-hosted binary is the only acceptable default -- the
