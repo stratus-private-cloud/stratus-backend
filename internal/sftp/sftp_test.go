@@ -21,12 +21,14 @@ import (
 	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
 	"github.com/stratus-private-cloud/stratus-backend/internal/music"
 	"github.com/stratus-private-cloud/stratus-backend/internal/sftp"
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
 const owner, password = "edu", "secret"
 
 type fixture struct {
 	files  *files.Service
+	blobs  storage.Storage
 	meta   db.Store
 	addr   string
 	signer ssh.Signer
@@ -63,7 +65,7 @@ func serve(t *testing.T, opts ...files.Option) fixture {
 			t.Errorf("Serve = %v", err)
 		}
 	})
-	return fixture{files: service, meta: meta, addr: l.Addr().String(), signer: signer}
+	return fixture{files: service, blobs: blobs, meta: meta, addr: l.Addr().String(), signer: signer}
 }
 
 func (f fixture) dial(t *testing.T, pass string) (*ssh.Client, error) {

@@ -172,6 +172,47 @@ func (h *handlers) Filecmd(r *sftp.Request) error {
 	}
 }
 
+// PosixRename implements sftp.PosixRenameFileCmder, without which the library
+// hands posix-rename@openssh.com on as a plain rename. The extension's whole
+// difference is that it replaces a file that is there, which is how a client
+// saves through a temporary one (#688). Outside the tree it is the rename it
+// always was.
+func (h *handlers) PosixRename(r *sftp.Request) error {
+	if _, _, generated := h.generated(r.Filepath); generated {
+		return h.Filecmd(r)
+	}
+	rel, ok := where(r.Filepath)
+	to, toOK := where(r.Target)
+	if !ok || rel == "" || !toOK || to == "" {
+		return sftp.ErrSSHFxPermissionDenied
+	}
+	return mapErr(h.files.MoveOver(h.ctx, h.owner, rel, to))
+}
+
+// StatVFS implements sftp.StatVFSFileCmder, the statvfs@openssh.com the
+// library advertises whether or not anything answers it (#688): it is what
+// df says over sshfs and the room a file manager shows.
+//
+// The store knows what is free and not how big it is, so the total is the
+// free room too. One that cannot say -- a bucket -- is a pebibyte: a number a
+// client can multiply, where the largest one there is overflows.
+func (h *handlers) StatVFS(_ *sftp.Request) (*sftp.StatVFS, error) {
+	const block, unbounded = 4096, 1 << 50
+	free, err := h.files.FreeSpace(h.ctx)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if free == storage.Unlimited {
+		free = unbounded
+	}
+	blocks := uint64(max(free, 0)) / block
+	return &sftp.StatVFS{
+		Bsize: block, Frsize: block,
+		Blocks: blocks, Bfree: blocks, Bavail: blocks,
+		Namemax: 255,
+	}, nil
+}
+
 // Filelist implements sftp.FileLister.
 func (h *handlers) Filelist(r *sftp.Request) (sftp.ListerAt, error) {
 	clean := path.Clean("/" + r.Filepath)
