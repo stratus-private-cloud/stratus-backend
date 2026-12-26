@@ -399,3 +399,46 @@ func TestAClientThatHungUpIsNotAFailure(t *testing.T) {
 		t.Errorf("PATCH from a client that hung up = %d %q, want nothing written", rec.Code, rec.Body.String())
 	}
 }
+
+// TestHeadFinishesWhatAPatchCouldNot (#656): every byte arrived and the
+// completion failed, so the upload is still there at its full offset. A client
+// asking where to carry on from has nothing to send and reads that as a file,
+// so the HEAD is where it becomes one.
+func TestHeadFinishesWhatAPatchCouldNot(t *testing.T) {
+	t.Parallel()
+	blobs, meta := filestest.Backends(t)
+	serve := func(service *files.Service) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tus.Handler(prefix, filesPrefix, service).ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), owner)))
+		})
+	}
+	service := files.New(blobs, meta)
+	h := serve(service)
+	failing := serve(files.New(blobs, dbtest.FailOn(t, meta, "PutFile")))
+
+	location := create(t, h, "files/notes.txt", 5)
+	rec := do(t, failing, http.MethodPatch, location, "hello",
+		"Upload-Offset", "0", "Content-Type", "application/offset+octet-stream")
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("PATCH whose completion fails = %d, want 500", rec.Code)
+	}
+
+	// Still failing: the client is told so, not that all five bytes are in.
+	if still := do(t, failing, http.MethodHead, location, ""); still.Code != http.StatusInternalServerError {
+		t.Errorf("HEAD while the completion still fails = %d, want 500", still.Code)
+	}
+	if _, err := service.Stat(t.Context(), owner, "notes.txt"); err == nil {
+		t.Fatal("the file is there before anything finished it")
+	}
+
+	rec = do(t, h, http.MethodHead, location, "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Upload-Offset") != "5" {
+		t.Fatalf("HEAD = %d, offset %q, want 200 and 5", rec.Code, rec.Header().Get("Upload-Offset"))
+	}
+	if _, err := service.Stat(t.Context(), owner, "notes.txt"); err != nil {
+		t.Errorf("the file is not there after the HEAD: %v", err)
+	}
+	if gone := do(t, h, http.MethodHead, location, ""); gone.Code != http.StatusNotFound {
+		t.Errorf("HEAD of a finished upload = %d, want 404", gone.Code)
+	}
+}

@@ -142,7 +142,18 @@ func (s *Service) AppendUpload(ctx context.Context, owner, id string, offset int
 }
 
 // CompleteUpload publishes the upload as a file and forgets it.
+//
+// **It can be asked again, and until it has worked the upload is still there**
+// (#656). Every byte has arrived by now, so a failure here is the server's and
+// the client has nothing left to send: the row used to stay behind reporting a
+// full offset, over an object already deleted, and a phone read that as a
+// photograph backed up. So nothing is thrown away on the way out, and a second
+// call carries on from wherever the first one stopped.
+//
+// It also outlives the request, because the commonest way for this to stop
+// halfway is the client hanging up once its last byte is sent.
 func (s *Service) CompleteUpload(ctx context.Context, owner, id string) (db.File, error) {
+	ctx = context.WithoutCancel(ctx)
 	u, err := s.meta.UploadByID(ctx, owner, id)
 	if err != nil {
 		return db.File{}, err
@@ -152,7 +163,14 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, id string) (db.File
 			db.ErrConflict, u.Path, u.Received, u.Size)
 	}
 
-	info, err := s.blobs.CompleteUpload(ctx, u.BlobKey, u.StoreID)
+	// An object at the key is an earlier call that got this far: the key is
+	// this upload's alone and the store shows nothing of an upload until it is
+	// complete. Asked first rather than after a refusal, since what a store
+	// says about an upload it has already finished is its own business.
+	info, err := s.blobs.Stat(ctx, u.BlobKey)
+	if errors.Is(err, storage.ErrNotFound) {
+		info, err = s.blobs.CompleteUpload(ctx, u.BlobKey, u.StoreID)
+	}
 	if err != nil {
 		return db.File{}, fmt.Errorf("complete the upload of %q: %w", u.Path, err)
 	}
@@ -174,6 +192,10 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, id string) (db.File
 	}
 	var superseded string
 	err = s.meta.Tx(ctx, func(r db.Repo) error {
+		// Gone means another call finished it while this one was working.
+		if _, uerr := r.UploadByID(ctx, owner, id); uerr != nil {
+			return uerr
+		}
 		stored, replaced, perr := s.replace(ctx, r, f)
 		if perr != nil {
 			return perr
@@ -182,10 +204,14 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, id string) (db.File
 		return r.DeleteUpload(ctx, owner, id)
 	})
 	if err != nil {
-		// Same bargain as Write: the blob is there and no row points at it, so
-		// the sweep takes it.
-		_ = s.blobs.Delete(ctx, u.BlobKey)
+		// Not Write's bargain: the object stays, because the upload's row does
+		// and the next call needs it. It goes when the upload is collected.
 		return db.File{}, err
+	}
+	// Two calls that both got past the check above name the same object, and
+	// what the second displaced is then the file itself.
+	if superseded == f.BlobKey {
+		superseded = ""
 	}
 	// And the same one in the other direction: a camera roll that sends a
 	// photograph it already sent arrives here and not through Write, so this
@@ -205,10 +231,20 @@ func (s *Service) AbortUpload(ctx context.Context, owner, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.blobs.AbortUpload(ctx, u.BlobKey, u.StoreID); err != nil {
+	if err := s.discard(ctx, u); err != nil {
 		return err
 	}
 	return s.meta.DeleteUpload(ctx, owner, id)
+}
+
+// discard throws away what the store holds of an upload: the upload itself,
+// and the object it became when a completion published it and then could not
+// commit the row. No file names that key while the upload's row is there.
+func (s *Service) discard(ctx context.Context, u db.Upload) error {
+	if err := s.blobs.AbortUpload(ctx, u.BlobKey, u.StoreID); err != nil {
+		return err
+	}
+	return s.blobs.Delete(ctx, u.BlobKey)
 }
 
 // CollectUploads throws away the uploads nobody came back to.
@@ -227,7 +263,7 @@ func (s *Service) CollectUploads(ctx context.Context, now time.Time) (int, error
 
 	var done int
 	for _, u := range expired {
-		if err := s.blobs.AbortUpload(ctx, u.BlobKey, u.StoreID); err != nil {
+		if err := s.discard(ctx, u); err != nil {
 			return done, err
 		}
 		if err := s.meta.DeleteUpload(ctx, u.OwnerID, u.ID); err != nil {

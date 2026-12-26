@@ -2,6 +2,7 @@ package files_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -84,10 +85,11 @@ func TestUploadOfAnUnknownID(t *testing.T) {
 	}
 }
 
-// TestCompleteUploadCleansUpWhenTheRowFails is the same bargain Write makes:
-// the object is published and the row is not, so the object is removed by hand
-// and the sweep is the backstop.
-func TestCompleteUploadCleansUpWhenTheRowFails(t *testing.T) {
+// TestCompleteUploadCanBeAskedAgainWhenTheRowFails (#656): the object is
+// published and the row is not, and the client has nothing left to send. The
+// upload used to stay behind over an object deleted on the way out, reporting
+// every byte received; now the next call finishes it.
+func TestCompleteUploadCanBeAskedAgainWhenTheRowFails(t *testing.T) {
 	t.Parallel()
 	s, blobs, meta := uploadFixture(t)
 
@@ -106,8 +108,73 @@ func TestCompleteUploadCleansUpWhenTheRowFails(t *testing.T) {
 	if _, err := s.Stat(t.Context(), owner, "holiday/clip.mp4"); !errors.Is(err, db.ErrNotFound) {
 		t.Errorf("Stat after a failed completion = %v, want ErrNotFound", err)
 	}
+	if _, err := s.Upload(t.Context(), owner, u.ID); err != nil {
+		t.Fatalf("the upload was forgotten when its completion failed: %v", err)
+	}
+
+	f, again := s.CompleteUpload(t.Context(), owner, u.ID)
+	if again != nil {
+		t.Fatalf("CompleteUpload asked again = %v", again)
+	}
+	if got := read(t, s, "holiday/clip.mp4"); got != "a clip" {
+		t.Errorf("the file reads %q, want what was uploaded", got)
+	}
+	if f.Size != 6 {
+		t.Errorf("Size = %d, want 6", f.Size)
+	}
+	if _, err := s.Upload(t.Context(), owner, u.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("the upload outlived its completion: %v", err)
+	}
+}
+
+// TestAnUploadNeverFinishedIsCollectedWithItsObject: the completion above that
+// nobody asks for again. Its object is published and no row names it, so the
+// collector takes both rather than leaving the sweep a blob it cannot explain.
+func TestAnUploadNeverFinishedIsCollectedWithItsObject(t *testing.T) {
+	t.Parallel()
+	s, blobs, meta := uploadFixture(t)
+
+	u, err := s.BeginUpload(t.Context(), owner, "holiday/clip.mp4", -1, "video/mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AppendUpload(t.Context(), owner, u.ID, 0, bytes.NewReader([]byte("a clip"))); err != nil {
+		t.Fatal(err)
+	}
+	broken := files.New(blobs, dbtest.FailOn(t, meta, "PutFile"))
+	if _, err := broken.CompleteUpload(t.Context(), owner, u.ID); !errors.Is(err, dbtest.ErrInjected) {
+		t.Fatalf("CompleteUpload = %v, want the injected failure", err)
+	}
+
+	if done, err := s.CollectUploads(t.Context(), time.Now().Add(files.DefaultUploadTTL+time.Minute)); err != nil || done != 1 {
+		t.Fatalf("CollectUploads = %d, %v, want 1, nil", done, err)
+	}
 	for range blobs.List(t.Context(), "") {
-		t.Error("the store holds an object after a completion whose row failed")
+		t.Error("the store holds an object after the upload was collected")
+	}
+}
+
+// TestCompleteUploadOutlivesTheRequest: the last byte is sent and the client
+// is gone, which is the ordinary way for a completion to be interrupted.
+func TestCompleteUploadOutlivesTheRequest(t *testing.T) {
+	t.Parallel()
+	s, _, _ := uploadFixture(t)
+
+	u, err := s.BeginUpload(t.Context(), owner, "holiday/clip.mp4", -1, "video/mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AppendUpload(t.Context(), owner, u.ID, 0, bytes.NewReader([]byte("a clip"))); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.CompleteUpload(ctx, owner, u.ID); err != nil {
+		t.Fatalf("CompleteUpload under a cancelled context = %v", err)
+	}
+	if _, err := s.Stat(t.Context(), owner, "holiday/clip.mp4"); err != nil {
+		t.Errorf("the file is not there: %v", err)
 	}
 }
 
