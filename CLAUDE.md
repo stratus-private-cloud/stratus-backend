@@ -1396,6 +1396,16 @@ what is held -- and the pages and `/status` say the trash is held rather than
 quoting a number of days. It is `never` and not `0` because `0` switches the
 other intervals off.
 
+**Destroying a deletion finishes what it started** (#658). The rows go in one
+transaction and the blobs after it, so there is nothing left to cancel once
+the first has committed: `DestroyTrashed` drops the blobs under a context
+that outlives its caller, and one that will not go does not stop the ones
+behind it. It used to return at the first error with the request's context,
+and a tab closed halfway through a folder left the rest for the sweep to file
+as unaccounted and keep another month. A store that is down still ends it --
+asking again per blob is a request that never finishes -- and so does the
+process dying, which is what the sweep is under.
+
 **The collector's clock is the last pass's and not the process's** (#657). It
 was a ticker counted from the start, so a machine that stops when idle or is
 deployed every day never lived through the interval and never emptied the
