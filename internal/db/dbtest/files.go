@@ -61,6 +61,7 @@ func RunFiles(t *testing.T, newFiles func(t *testing.T) db.Files) {
 		{"a directory in use is not deleted", deleteBusyDirectory},
 		{"a directory moves with everything under it", moveTree},
 		{"a directory whose path is not ASCII moves the same way", moveTreeNotASCII},
+		{"a directory moves without the one spelled in another case", moveTreeOtherCase},
 		{"a directory cannot move inside itself", moveIntoItself},
 		{"every blob key is reachable", blobKeys},
 	}
@@ -989,6 +990,28 @@ func moveTreeNotASCII(t *testing.T, s db.Files) {
 		if _, err := s.FileByPath(t.Context(), owner, path); err != nil {
 			t.Errorf("%q is not there after the move: %v", path, err)
 		}
+	}
+}
+
+// moveTreeOtherCase is the sibling moveTree does not have (#655): one that
+// differs in case alone, which is another folder and keeps what is in it.
+func moveTreeOtherCase(t *testing.T, s db.Files) {
+	for _, dir := range []string{"Photos", "photos"} {
+		if _, err := s.CreateDir(t.Context(), owner, dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, s, file("Photos/moved.jpg"))
+	put(t, s, file("photos/kept.jpg"))
+
+	if err := s.MoveFile(t.Context(), owner, "Photos", "archive"); err != nil {
+		t.Fatalf("MoveFile: %v", err)
+	}
+	if got := paths(t, s, "archive"); !slices.Equal(got, []string{"archive/moved.jpg"}) {
+		t.Errorf("listing the moved directory = %v", got)
+	}
+	if got := paths(t, s, "photos"); !slices.Equal(got, []string{"photos/kept.jpg"}) {
+		t.Errorf("listing the other one = %v", got)
 	}
 }
 

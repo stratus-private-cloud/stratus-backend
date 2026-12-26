@@ -47,6 +47,7 @@ func RunFind(t *testing.T, newRepo func(t *testing.T) db.Repo) {
 		{"a page of no rows is refused", findLimit},
 		{"a search happens in one folder when it is told to", findUnder},
 		{"a folder is not a prefix of its neighbour", findUnderNeighbour},
+		{"a scope does not reach a folder spelled in another case", findUnderOtherCase},
 		{"a folder holds every bucket to it", findUnderEveryBucket},
 		{"a folder with a wildcard in its name is not a wildcard", findUnderWildcard},
 		{"a folder that cannot be a path is refused", findUnderInvalid},
@@ -91,6 +92,24 @@ func findUnder(t *testing.T, s db.Repo) {
 	// And the folder named by the scope is not an answer to its own name.
 	if got := foundIn(t, s, db.FindFilter{Text: "holiday", Under: "holiday", Files: window}); len(got) != 0 {
 		t.Errorf("under holiday, holiday = %v, want nothing", got)
+	}
+}
+
+// findUnderOtherCase is the neighbour that differs in case alone (#655): two
+// folders, since a path is compared as bytes, and SQLite's LIKE does not
+// compare ASCII letters that way.
+func findUnderOtherCase(t *testing.T, s db.Repo) {
+	for _, dir := range []string{"Holiday", "holiday"} {
+		if _, err := s.CreateDir(t.Context(), owner, dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, s, file("Holiday/sunset.jpg"))
+	put(t, s, file("holiday/sunset.jpg"))
+
+	got := foundIn(t, s, db.FindFilter{Text: "sunset", Under: "Holiday", Files: db.Window{Limit: 50}})
+	if want := []string{"Holiday/sunset.jpg"}; !slices.Equal(got, want) {
+		t.Errorf("under Holiday = %v, want %v", got, want)
 	}
 }
 

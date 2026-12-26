@@ -2127,7 +2127,11 @@ Restraint here is principle 3, not laziness:
     depends on what a collation does with a slash**: true of MySQL's binary
     one and promised by nobody for PostgreSQL's. It costs nothing to filter
     that way here, because the full-text index is what drives the query and
-    the path was already a predicate on what it hands back. A scope naming
+    the path was already a predicate on what it hands back. **SQLite is the
+    exception, here and in `MoveFile` and `TrashTree`** (#655): its LIKE
+    ignores the case of ASCII letters, so `Photos` took `photos/` with it,
+    and its column does order as bytes, so there it is `db.SubtreeRange`. A
+    scope naming
     anything else is refused with `DAV:search-scope-valid` rather than widened
     behind the client's back.
 

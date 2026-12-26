@@ -37,10 +37,13 @@ func (r *repo) TrashTree(ctx context.Context, batch, owner, path string, at time
 	if err := db.ValidatePath(path); err != nil {
 		return err
 	}
-	const where = ` WHERE owner_id = ? AND (path = ? OR path LIKE ? ESCAPE '` + sqlutil.LikeEscape + `')`
+	// A range and not a LIKE, which here ignores the case of ASCII letters:
+	// deleting Photos took what was under photos with it (#655).
+	const where = ` WHERE owner_id = ? AND (path = ? OR (path >= ? AND path < ?))`
+	first, end, _ := db.SubtreeRange(path)
 	moved, err := r.q.ExecContext(ctx, `INSERT INTO trash (`+trashColumns+`)
 		SELECT ?, owner_id, path, blob_key, size, mtime, etag, mime_type, is_dir, ? FROM files`+where,
-		batch, times.Arg(at), owner, path, sqlutil.Under(path))
+		batch, times.Arg(at), owner, path, first, end)
 	if err != nil {
 		return fmt.Errorf("trash %q: %w", path, mapErr(err))
 	}
@@ -51,7 +54,7 @@ func (r *repo) TrashTree(ctx context.Context, batch, owner, path string, at time
 	if n == 0 {
 		return fmt.Errorf("trash %q: %w", path, db.ErrNotFound)
 	}
-	_, err = r.q.ExecContext(ctx, `DELETE FROM files`+where, owner, path, sqlutil.Under(path))
+	_, err = r.q.ExecContext(ctx, `DELETE FROM files`+where, owner, path, first, end)
 	if err != nil {
 		return fmt.Errorf("remove %q: %w", path, mapErr(err))
 	}
