@@ -1085,7 +1085,7 @@ func (r *repo) MoveFile(ctx context.Context, owner, from, to string) error {
 
 	// Everything under it, in one statement: a rewrite that took a row at a
 	// time would leave the tree in a state nothing could read if it stopped
-	// halfway. substr is 1-based, so the +1 is the character after the old
+	// halfway. substr is 1-based, so the offset is the character after the old
 	// prefix, and parent_path is rewritten from parent_path rather than from
 	// path so the two assignments cannot depend on each other's order.
 	const moveTree = `UPDATE files
@@ -1100,7 +1100,7 @@ func (r *repo) MoveFile(ctx context.Context, owner, from, to string) error {
 		return err
 	}
 
-	tail := len(from) + 1
+	tail := sqlutil.After(from)
 	if _, err := r.q.ExecContext(ctx, moveTree, to, tail, to, tail, owner, sqlutil.Under(from)); err != nil {
 		return fmt.Errorf("move the contents of %q to %q: %w", from, to, mapErr(err))
 	}

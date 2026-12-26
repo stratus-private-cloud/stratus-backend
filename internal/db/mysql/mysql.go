@@ -1065,7 +1065,7 @@ func (r *repo) MoveFile(ctx context.Context, owner, from, to string) error {
 		return err
 	}
 
-	tail := len(from) + 1
+	tail := sqlutil.After(from)
 	if _, err := r.q.ExecContext(ctx, moveTree, to, tail, to, tail, owner, sqlutil.Under(from)); err != nil {
 		return fmt.Errorf("move the contents of %q to %q: %w", from, to, mapErr(err))
 	}
