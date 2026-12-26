@@ -14,6 +14,7 @@ import (
 	"image"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
@@ -76,6 +77,8 @@ type Service struct {
 	mu    sync.Mutex
 	index *embed.Index
 	timer *time.Timer
+	// stale is an index holding a photograph that has gone. See Changed.
+	stale atomic.Bool
 	// deferred is what Batch failed on and is not to retry yet (#557).
 	deferred *media.Deferred
 }
@@ -229,7 +232,9 @@ func (s *Service) loaded(ctx context.Context) (*embed.Index, error) {
 		s.timer.Stop()
 	}
 	s.timer = time.AfterFunc(s.idle, s.drop)
-	if s.index != nil {
+	// Taken before the table is read, so a deletion during the read costs
+	// the next search another one instead of being missed.
+	if stale := s.stale.Swap(false); s.index != nil && !stale {
 		return s.index, nil
 	}
 
@@ -249,6 +254,15 @@ func (s *Service) loaded(ctx context.Context) (*embed.Index, error) {
 	s.index = index
 	return index, nil
 }
+
+// Changed says a photograph has been deleted or moved, and the next search
+// reads the table again (#679). The index only ever grew: a deleted
+// photograph stayed in it until it idled out, taking a place among the hits
+// that the page then dropped, so a search came back short and its "more"
+// counted what was gone. Read again and not forgotten one by one, because a
+// deletion is a folder as often as a file and names no ids. It does not
+// block, which files.WithGone asks of it.
+func (s *Service) Changed() { s.stale.Store(true) }
 
 func (s *Service) drop() {
 	s.mu.Lock()

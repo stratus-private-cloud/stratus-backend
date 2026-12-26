@@ -103,11 +103,17 @@ func (a *App) open(ctx context.Context) (deps Deps, err error) {
 	// anything or starts a background pass, which is what makes reading it from
 	// the closure safe.
 	var indexer *media.Indexer
+	var content *semantic.Service
 	deps.Files = files.New(deps.Storage, deps.Database, files.WithWatcher(func(f db.File) {
 		if indexer != nil {
 			indexer.Notice(f)
 		}
-	}), files.WithGone(func() { a.byDate.Load().Changed() }))
+	}), files.WithGone(func() {
+		a.byDate.Load().Changed()
+		if content != nil {
+			content.Changed()
+		}
+	}))
 
 	// Both tools are hard requirements rather than optional extras, and for the
 	// same reason: without ffprobe a track has no duration and a video no
@@ -175,6 +181,7 @@ func (a *App) open(ctx context.Context) (deps Deps, err error) {
 	// and a 390 MB directory cannot appear without a restart.
 	if credentials(a.cfg).Configured() {
 		deps.Model, deps.Semantic = openSemantic(a.cfg, deps)
+		content = deps.Semantic
 		if deps.Semantic != nil {
 			deps.Thumbs.Also(contentReader{a: a, deps: deps})
 		}
