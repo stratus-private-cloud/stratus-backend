@@ -190,7 +190,7 @@ func (s *Service) restore(ctx context.Context, owner, batch, chosen string) (db.
 		return db.File{}, fmt.Errorf("%w: nothing is known about where these belonged", db.ErrConflict)
 	}
 
-	err := s.meta.Tx(ctx, func(r db.Repo) error {
+	err := s.adding(ctx, func(r db.Repo) error {
 		rows, err := r.TrashedIn(ctx, owner, batch)
 		if err != nil {
 			return err

@@ -10,6 +10,7 @@ import (
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/dbtest"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/sqlite"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
 
 	_ "modernc.org/sqlite" // the raw handle the downgrade test needs
 )
@@ -17,6 +18,13 @@ import (
 func TestConformance(t *testing.T) {
 	t.Parallel()
 	dbtest.Run(t, func(t *testing.T) db.Store { return newStore(t) })
+}
+
+// TestNoRowUnderAFolderThatLeft is the file layer's rule over this engine's
+// own transactions (#673).
+func TestNoRowUnderAFolderThatLeft(t *testing.T) {
+	t.Parallel()
+	filestest.NoRowUnderAFolderThatLeft(t, newStore(t))
 }
 
 func newStore(t *testing.T) *sqlite.Store {

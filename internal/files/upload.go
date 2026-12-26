@@ -191,7 +191,7 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, id string) (db.File
 		MIMEType: mimeType,
 	}
 	var superseded string
-	err = s.meta.Tx(ctx, func(r db.Repo) error {
+	err = s.adding(ctx, func(r db.Repo) error {
 		// Gone means another call finished it while this one was working.
 		if _, uerr := r.UploadByID(ctx, owner, id); uerr != nil {
 			return uerr

@@ -37,7 +37,7 @@ func (s *Service) Adopt(ctx context.Context, owner string, rows []db.File) (adop
 		return 0, 0, fmt.Errorf("%w: an import needs an owner to file things under", db.ErrConflict)
 	}
 
-	err = s.meta.Tx(ctx, func(r db.Repo) error {
+	err = s.adding(ctx, func(r db.Repo) error {
 		adopted, skipped = 0, 0
 		for _, f := range rows {
 			if verr := db.ValidatePath(f.Path); verr != nil {
