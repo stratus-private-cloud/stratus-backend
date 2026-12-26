@@ -14,7 +14,8 @@ import (
 // The test binary is its own fake helper: run with STRATUS_FAKE_EMBED set, it
 // speaks the protocol instead of testing. "echo" answers two outputs, the sum
 // of the input as a one-element vector and the input itself, and a negative
-// sum as a refusal; "die" exits on the first request.
+// sum as a refusal; "die" exits on the first request, and "hang" reads it
+// and never answers.
 func TestMain(m *testing.M) {
 	switch os.Getenv("STRATUS_FAKE_EMBED") {
 	case "":
@@ -22,6 +23,9 @@ func TestMain(m *testing.M) {
 	case "die":
 		_, _ = io.ReadFull(os.Stdin, make([]byte, 1))
 		os.Exit(9)
+	case "hang":
+		_, _ = io.ReadFull(os.Stdin, make([]byte, 1))
+		time.Sleep(time.Hour)
 	default:
 		fakeHelper()
 	}
@@ -163,5 +167,42 @@ func TestAModelOfOneOutputRefusesAGraphOfMore(t *testing.T) {
 	tw := fakeTower(t, "echo", time.Hour)
 	if _, err := one(tw.run(context.Background(), dtypeFloat32, []uint32{1}, floats(1))); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("two outputs read as one: %v", err)
+	}
+}
+
+// TestATowerThatHangsIsUnavailable is #678: a helper that never answered held
+// its caller for as long as the server ran, and the caller is the goroutine
+// every background pass shares.
+func TestATowerThatHangsIsUnavailable(t *testing.T) {
+	tw := fakeTower(t, "hang", time.Hour)
+	tw.limit = 100 * time.Millisecond
+
+	_, err := tw.run(context.Background(), dtypeFloat32, []uint32{1}, floats(1))
+	if !errors.Is(err, ErrUnavailable) || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("got %v, want ErrUnavailable and not a deadline of the caller's", err)
+	}
+	tw.mu.Lock()
+	gone := tw.proc == nil
+	tw.mu.Unlock()
+	if !gone {
+		t.Error("a process that hung was kept")
+	}
+
+	// The next call starts another, which here hangs the same way.
+	if _, err := tw.run(context.Background(), dtypeFloat32, []uint32{1}, floats(1)); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("the call after it: %v, want another process tried", err)
+	}
+}
+
+// TestACallerWhoLeavesIsStillACancellation: the limit must not turn somebody
+// closing a search into a helper that failed.
+func TestACallerWhoLeavesIsStillACancellation(t *testing.T) {
+	tw := fakeTower(t, "hang", time.Hour)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+
+	_, err := tw.run(ctx, dtypeFloat32, []uint32{1}, floats(1))
+	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrUnavailable) {
+		t.Fatalf("got %v, want the caller's own deadline", err)
 	}
 }

@@ -3058,7 +3058,13 @@ Restraint here is principle 3, not laziness:
   every output of the graph out, in its order -- YuNet has twelve. One process
   per model, started by the first call and stopped ten minutes after the last,
   so the text tower lives while somebody searches and the vision tower while
-  the pass runs.
+  the pass runs. **A call is waited for two minutes and no longer** (#678):
+  one that has not answered by then is a process that will not, which is
+  killed and reported as `ErrUnavailable`, the failure the passes already put
+  off. With no limit a helper that hung held the one goroutine every
+  background pass shares for as long as the server ran, and nothing restarted
+  it because nothing had panicked. A caller who leaves first is still a
+  cancellation.
 
   **The model is mapped, never loaded**, and that is what put it within a 512
   MB machine: the `.ort` format lets the session keep its weights where the
