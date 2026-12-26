@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
 // The trash (#274, #275): a deletion is rows moved to a table of their own
@@ -62,6 +63,13 @@ func (s *Service) EmptyTrash(ctx context.Context, before time.Time) (Emptied, er
 // A key a file row names is not dropped, whatever the trash says (#553): the
 // sweep re-checks before it files an orphan, and this is the second net under
 // it, since what it destroys cannot be had back.
+//
+// Once the rows are gone the blobs go whatever happens to the caller (#658):
+// a request that was cancelled halfway left the rest with no row to name
+// them, which the sweep then kept another thirty days as unaccounted. For the
+// same reason a blob that will not go does not stop the ones after it, and
+// the first failure is what is reported. A store that is down is the
+// exception, since asking it again per blob is a request that never ends.
 func (s *Service) DestroyTrashed(ctx context.Context, owner, batch string) (int, int64, error) {
 	var rows []db.Trashed
 	held := map[string]struct{}{}
@@ -92,8 +100,10 @@ func (s *Service) DestroyTrashed(ctx context.Context, owner, batch string) (int,
 		return 0, 0, err
 	}
 
+	ctx = context.WithoutCancel(ctx)
 	var files int
 	var bytes int64
+	var first error
 	for _, t := range rows {
 		if t.IsDir {
 			continue
@@ -102,12 +112,18 @@ func (s *Service) DestroyTrashed(ctx context.Context, owner, batch string) (int,
 			continue
 		}
 		if derr := s.dropBlob(ctx, t.BlobKey); derr != nil {
-			return files, bytes, derr
+			if errors.Is(derr, storage.ErrUnavailable) {
+				return files, bytes, derr
+			}
+			if first == nil {
+				first = derr
+			}
+			continue
 		}
 		files++
 		bytes += t.Size
 	}
-	return files, bytes, nil
+	return files, bytes, first
 }
 
 // Trash is a page of what has been deleted, newest first.

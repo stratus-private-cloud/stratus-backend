@@ -1,6 +1,7 @@
 package files_test
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -189,6 +190,107 @@ func TestDestroyingADeletionReportsABlobItCouldNotDelete(t *testing.T) {
 	if done, err := working.Collect(t.Context(), 0); err != nil || done.Trashed != 1 {
 		t.Errorf("Collect = %+v, %v, want it to take the leak alone", done, err)
 	}
+}
+
+// deleting is a store whose Delete is decided by the test, and which refuses
+// a context that has ended as a real one over a network would.
+type deleting struct {
+	storage.Storage
+	before func(key string) error
+}
+
+func (d deleting) Delete(ctx context.Context, key string) error {
+	if err := d.before(key); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return d.Storage.Delete(ctx, key)
+}
+
+// TestDestroyingADeletionFinishesWhatItStarted is #658. The rows are gone
+// before the first blob is, so stopping in the middle -- the request
+// cancelled, one blob refused -- left the rest with nothing to name them, and
+// the sweep kept those another month as unaccounted.
+func TestDestroyingADeletionFinishesWhatItStarted(t *testing.T) {
+	t.Parallel()
+
+	// A folder of three in the trash, a file kept so the index is not empty,
+	// and the deletion's id.
+	trashed := func(t *testing.T) (storage.Storage, db.Store, string) {
+		t.Helper()
+		blobs, meta := breakable(t)
+		s := files.New(blobs, meta)
+		if _, err := s.Mkdir(t.Context(), owner, "roll"); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"keep.txt", "roll/a.jpg", "roll/b.jpg", "roll/c.jpg"} {
+			if _, err := s.Write(t.Context(), owner, name, strings.NewReader(name), int64(len(name)), "text/plain"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Remove(t.Context(), owner, "roll"); err != nil {
+			t.Fatal(err)
+		}
+		batches, err := s.Trash(t.Context(), owner, db.TrashCursor{}, 10)
+		if err != nil || len(batches) != 1 {
+			t.Fatalf("Trash = %+v, %v", batches, err)
+		}
+		return blobs, meta, batches[0].ID
+	}
+
+	t.Run("the request ending", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta, batch := trashed(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		gone := deleting{Storage: blobs, before: func(string) error { cancel(); return nil }}
+
+		n, _, err := files.New(gone, meta).DestroyTrashed(ctx, owner, batch)
+		if err != nil || n != 3 {
+			t.Fatalf("DestroyTrashed = %d files, %v, want all three", n, err)
+		}
+		if got := blobCount(t, blobs); got != 1 {
+			t.Errorf("the store holds %d blobs, want the one that was kept", got)
+		}
+	})
+
+	t.Run("one blob that will not go", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta, batch := trashed(t)
+		var asked int
+		stuck := deleting{Storage: blobs, before: func(string) error {
+			if asked++; asked == 1 {
+				return storagetest.ErrInjected
+			}
+			return nil
+		}}
+
+		n, _, err := files.New(stuck, meta).DestroyTrashed(t.Context(), owner, batch)
+		if !errors.Is(err, storagetest.ErrInjected) || n != 2 {
+			t.Fatalf("DestroyTrashed = %d files, %v, want two and the failure", n, err)
+		}
+		if got := blobCount(t, blobs); got != 2 {
+			t.Errorf("the store holds %d blobs, want the kept one and the one that would not go", got)
+		}
+	})
+
+	t.Run("a store that is down is not asked per blob", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta, batch := trashed(t)
+		var asked int
+		down := deleting{Storage: blobs, before: func(string) error {
+			asked++
+			return storage.ErrUnavailable
+		}}
+
+		if _, _, err := files.New(down, meta).DestroyTrashed(t.Context(), owner, batch); !errors.Is(err, storage.ErrUnavailable) {
+			t.Fatalf("DestroyTrashed = %v, want the store's own refusal", err)
+		}
+		if asked != 1 {
+			t.Errorf("asked a store that is down %d times", asked)
+		}
+	})
 }
 
 // TestCollectStopsWhenItCannotRead is the rule that keeps a sweep from becoming
