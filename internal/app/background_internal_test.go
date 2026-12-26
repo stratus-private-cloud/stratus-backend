@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -386,4 +387,96 @@ func TestOldContactDeletionsAreForgotten(t *testing.T) {
 	if pruneContacts(gone, meta) {
 		t.Error("a pass whose context had gone did not say so")
 	}
+}
+
+// TestTheSweepIsCountedFromTheLastOne is #657: the clock was the process's,
+// so one restarted more often than the interval never swept at all. What is
+// due is decided by the pass written down, and an install with none written
+// down starts counting instead of sweeping a store it has only just met.
+func TestTheSweepIsCountedFromTheLastOne(t *testing.T) {
+	t.Parallel()
+	const day = 24 * time.Hour
+
+	start := func(t *testing.T, meta db.Store, blobs storage.Storage) *App {
+		t.Helper()
+		a := New(config.Config{Values: config.Values{GCInterval: day, GCGrace: time.Hour}}, "test", "2026-01-01T09:30:00Z")
+		if !a.sweepIfDue(t.Context(), Deps{Storage: blobs, Database: meta, Files: files.New(blobs, meta)}) {
+			t.Fatal("the pass stopped with a context that is alive")
+		}
+		return a
+	}
+	kept := func(t *testing.T, meta db.Store) web.Sweep {
+		t.Helper()
+		stored, err := meta.Settings(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s web.Sweep
+		if err := json.Unmarshal([]byte(stored[sweepSetting]), &s); err != nil {
+			t.Fatalf("what was kept is %q: %v", stored[sweepSetting], err)
+		}
+		return s
+	}
+	keep := func(t *testing.T, meta db.Store, s web.Sweep) {
+		t.Helper()
+		raw, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := meta.PutSetting(t.Context(), sweepSetting, string(raw), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("a new install starts counting", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta := filestest.Backends(t)
+		a := start(t, meta, blobs)
+		if s := kept(t, meta); !s.At.IsZero() || s.Since.IsZero() {
+			t.Errorf("kept %+v, want no pass and a clock started", s)
+		}
+		if !a.lastSweep().At.IsZero() {
+			t.Error("a pass ran in the first moment of an install")
+		}
+	})
+
+	t.Run("a restart inside the interval keeps the clock", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta := filestest.Backends(t)
+		last := web.Sweep{At: time.Now().Add(-time.Hour).Truncate(time.Second), Deleted: 3}
+		keep(t, meta, last)
+		a := start(t, meta, blobs)
+		if got := kept(t, meta); !got.At.Equal(last.At) {
+			t.Errorf("swept again at %v, an hour after %v", got.At, last.At)
+		}
+		// The page says what the last process did, not "not yet".
+		if got := a.lastSweep(); got.Deleted != 3 {
+			t.Errorf("the status forgot the last pass: %+v", got)
+		}
+	})
+
+	t.Run("a pass that is due runs at the start", func(t *testing.T) {
+		t.Parallel()
+		for name, last := range map[string]web.Sweep{
+			"swept two days ago":     {At: time.Now().Add(-2 * day)},
+			"installed two days ago": {Since: time.Now().Add(-2 * day)},
+		} {
+			blobs, meta := filestest.Backends(t)
+			keep(t, meta, last)
+			start(t, meta, blobs)
+			if got := kept(t, meta); time.Since(got.At) > time.Minute {
+				t.Errorf("%s: no pass ran, the last is still %v", name, got.At)
+			}
+		}
+	})
+
+	t.Run("a pass that failed is still the last one", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta := filestest.Backends(t)
+		keep(t, meta, web.Sweep{At: time.Now().Add(-2 * day)})
+		start(t, dbtest.FailOn(t, meta, "ExpiredUploads"), blobs)
+		if got := kept(t, meta); time.Since(got.At) > time.Minute || got.Err == "" {
+			t.Errorf("kept %+v, want a pass just now that says what failed", got)
+		}
+	})
 }

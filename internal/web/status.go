@@ -317,8 +317,8 @@ type sweepView struct {
 	At, Freed                              string
 	Emptied, Deleted, Unaccounted, Uploads int
 	Err                                    string
-	// Pending is a process that has not swept yet, which is the first day of
-	// every deploy: said, rather than a row that is simply missing.
+	// Pending is an install that has not swept yet, which is its first day:
+	// said, rather than a row that is simply missing.
 	Pending bool
 }
 

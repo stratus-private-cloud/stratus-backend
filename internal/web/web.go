@@ -199,6 +199,9 @@ type System struct {
 // is a pass that has not run since the process started.
 type Sweep struct {
 	At time.Time
+	// Since is when an install that has never swept began counting towards
+	// its first pass.
+	Since time.Time
 	// Emptied is what left the trash, Deleted the blobs nobody owned that
 	// were destroyed and Unaccounted the ones put in the trash instead;
 	// Uploads the abandoned uploads, and Freed the bytes all of it gave back.

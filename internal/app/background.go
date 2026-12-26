@@ -8,6 +8,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -429,73 +430,148 @@ func (a *App) indexUntilDry(ctx context.Context, deps Deps) bool {
 
 // collectPeriodically sweeps blobs no row points at, for as long as ctx lives.
 //
-// A daily tick, because this is the net rather than the collector: what gives
+// Daily, counted from the last pass and not from the start of the process
+// (#657), because this is the net rather than the collector: what gives
 // a blob up on purpose gives it up at the moment it does (#272), and what
 // reaches here is what nobody was left to announce -- a process killed between
 // the blob and its row, a tidy-up the store refused, a thumbnail whose
 // generator has moved on.
 func (a *App) collectPeriodically(ctx context.Context, deps Deps) {
-	service := deps.Files
 	v := a.values(deps)
 	slog.Info("collecting orphan blobs, abandoned uploads and the trash",
 		"every", v.GCInterval, "grace", v.GCGrace,
 		"upload_ttl", files.DefaultUploadTTL, "trash_retention", retention(v.TrashRetention))
 
-	a.every(ctx, deps, "collecting orphan blobs", func(v config.Values) time.Duration { return v.GCInterval }, func() bool {
-		v := a.values(deps)
-		swept := web.Sweep{}
-		defer func() {
-			swept.At = time.Now()
-			a.swept.Store(&swept)
-		}()
-		// The trash first, because what leaves it becomes garbage the sweep
-		// below can then take in the same pass rather than a day later: the
-		// rows go, and the blobs with them.
-		if !a.emptyTrash(ctx, service, v.TrashRetention, &swept) {
-			return false
-		}
+	if !a.sweepIfDue(ctx, deps) {
+		return
+	}
+	a.every(ctx, deps, "collecting orphan blobs", func(v config.Values) time.Duration {
+		return min(v.GCInterval, sweepCheck)
+	}, func() bool { return a.sweepIfDue(ctx, deps) })
+}
 
-		// Uploads next: an abandoned one holds bytes that are invisible to a
-		// listing, so the blob sweep below can neither see them nor free them.
-		// Nothing else collects them at all.
-		switch done, err := service.CollectUploads(ctx, time.Now()); {
-		case errors.Is(err, context.Canceled):
-			return false
-		case err != nil:
-			slog.Error("collecting abandoned uploads", "err", err)
-			failed(&swept, "collecting abandoned uploads", err)
-		case done > 0:
-			slog.Info("collected abandoned uploads", "count", done)
-			swept.Uploads = done
-		}
+// sweepSetting is the row the last pass is kept in, beside the settings
+// without being one: nobody sets it, and it has to outlive the process.
+const sweepSetting = "STRATUS_GC_LAST"
 
-		if !pruneCalendars(ctx, deps.Database) || !pruneContacts(ctx, deps.Database) {
-			return false
-		}
+// sweepCheck is how often the loop asks whether a pass is due, for the reason
+// backupCheck gives: the clock that matters is the last pass's and not this
+// process's. A machine that stops when idle, or is deployed every day, never
+// lived through a daily interval and so never swept at all (#657).
+const sweepCheck = time.Hour
 
-		switch done, err := service.Collect(ctx, v.GCGrace); {
-		case errors.Is(err, context.Canceled):
-			return false
-		case errors.Is(err, files.ErrEmptyIndex):
-			// Almost certainly a database pointed somewhere new rather than a
-			// library somebody emptied, so nothing is deleted and it says so.
-			slog.Warn("skipped collecting orphan blobs",
-				"reason", "the database references no blobs and the store is not empty")
-			failed(&swept, "collecting orphan blobs", err)
-		case err != nil:
-			slog.Error("collecting orphan blobs", "err", err)
-			failed(&swept, "collecting orphan blobs", err)
-		case done.Deleted > 0 || done.Trashed > 0:
-			swept.Deleted, swept.Unaccounted = done.Deleted, done.Trashed
-			swept.Freed += done.Bytes
-			// Two fates and two numbers: what was destroyed is gone, and what
-			// was moved is in the trash and still costs the same room (#276).
-			slog.Info("swept the blob store",
-				"scanned", done.Scanned, "deleted", done.Deleted,
-				"freed", done.Bytes, "unaccounted", done.Trashed)
-		}
+// sweepIfDue runs a pass when the last one is older than the interval, and is
+// false when the context has gone.
+func (a *App) sweepIfDue(ctx context.Context, deps Deps) bool {
+	v := a.values(deps)
+	if v.GCInterval <= 0 {
 		return true
-	})
+	}
+	last := a.swept.Load()
+	if last == nil {
+		stored, err := deps.Database.Settings(ctx)
+		switch {
+		case errors.Is(err, context.Canceled):
+			return false
+		case err != nil:
+			slog.Error("reading when the store was last swept", "err", err)
+			return true
+		}
+		last = &web.Sweep{}
+		if raw, ok := stored[sweepSetting]; ok {
+			if err := json.Unmarshal([]byte(raw), last); err != nil {
+				slog.Warn("the record of the last sweep no longer parses", "err", err)
+				last = &web.Sweep{}
+			}
+		}
+		if last.At.IsZero() && last.Since.IsZero() {
+			// Never swept: the clock starts now, not a pass. A database that
+			// has just been pointed at a store is the one moment a sweep is
+			// most likely to be looking at somebody else's objects.
+			last.Since = time.Now()
+			a.keepSweep(ctx, deps, last)
+		}
+		a.swept.Store(last)
+	}
+	if time.Since(last.At) < v.GCInterval || time.Since(last.Since) < v.GCInterval {
+		return true
+	}
+	swept, ok := a.sweep(ctx, deps, v)
+	if !ok {
+		return false
+	}
+	// Kept whatever went wrong in it, so a part that fails is tried again in
+	// an interval and not in an hour.
+	swept.At = time.Now()
+	a.swept.Store(&swept)
+	a.keepSweep(ctx, deps, &swept)
+	return true
+}
+
+// keepSweep writes the last pass down. Failing to costs a pass too early
+// after the next restart, which is what there was before.
+func (a *App) keepSweep(ctx context.Context, deps Deps, swept *web.Sweep) {
+	raw, err := json.Marshal(swept)
+	if err == nil {
+		err = deps.Database.PutSetting(ctx, sweepSetting, string(raw), time.Now())
+	}
+	if err != nil && !errors.Is(err, context.Canceled) {
+		slog.Error("keeping when the store was last swept", "err", err)
+	}
+}
+
+// sweep is one pass, and false when the context went in the middle of it.
+func (a *App) sweep(ctx context.Context, deps Deps, v config.Values) (web.Sweep, bool) {
+	service := deps.Files
+	swept := web.Sweep{}
+
+	// The trash first, because what leaves it becomes garbage the sweep
+	// below can then take in the same pass rather than a day later: the
+	// rows go, and the blobs with them.
+	if !a.emptyTrash(ctx, service, v.TrashRetention, &swept) {
+		return swept, false
+	}
+
+	// Uploads next: an abandoned one holds bytes that are invisible to a
+	// listing, so the blob sweep below can neither see them nor free them.
+	// Nothing else collects them at all.
+	switch done, err := service.CollectUploads(ctx, time.Now()); {
+	case errors.Is(err, context.Canceled):
+		return swept, false
+	case err != nil:
+		slog.Error("collecting abandoned uploads", "err", err)
+		failed(&swept, "collecting abandoned uploads", err)
+	case done > 0:
+		slog.Info("collected abandoned uploads", "count", done)
+		swept.Uploads = done
+	}
+
+	if !pruneCalendars(ctx, deps.Database) || !pruneContacts(ctx, deps.Database) {
+		return swept, false
+	}
+
+	switch done, err := service.Collect(ctx, v.GCGrace); {
+	case errors.Is(err, context.Canceled):
+		return swept, false
+	case errors.Is(err, files.ErrEmptyIndex):
+		// Almost certainly a database pointed somewhere new rather than a
+		// library somebody emptied, so nothing is deleted and it says so.
+		slog.Warn("skipped collecting orphan blobs",
+			"reason", "the database references no blobs and the store is not empty")
+		failed(&swept, "collecting orphan blobs", err)
+	case err != nil:
+		slog.Error("collecting orphan blobs", "err", err)
+		failed(&swept, "collecting orphan blobs", err)
+	case done.Deleted > 0 || done.Trashed > 0:
+		swept.Deleted, swept.Unaccounted = done.Deleted, done.Trashed
+		swept.Freed += done.Bytes
+		// Two fates and two numbers: what was destroyed is gone, and what
+		// was moved is in the trash and still costs the same room (#276).
+		slog.Info("swept the blob store",
+			"scanned", done.Scanned, "deleted", done.Deleted,
+			"freed", done.Bytes, "unaccounted", done.Trashed)
+	}
+	return swept, true
 }
 
 // importPeriodically moves what has landed in the import folder into the
