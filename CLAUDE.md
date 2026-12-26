@@ -3118,7 +3118,11 @@ Restraint here is principle 3, not laziness:
   was weighed and is one engine of three behind a superuser, MySQL's `VECTOR`
   has no distance outside HeatWave, and SQLite's extension is C: a library of
   50,000 is 34 ms of brute force over int8, exact, from an index built on the
-  first search and dropped ten minutes after the last. It is the one ranked
+  first search and dropped ten minutes after the last. **A delete or a move
+  makes the next search read the table again** (#679, `files.WithGone`):
+  the index only ever grew, so a deleted photograph kept its place among the
+  hits and the page came back short. Read again rather than forgotten by id,
+  since a deletion is as often a folder and names none. It is the one ranked
   part of the search page, so it has no cursor; `semantic.Floor` is 0.06, from
   the spike's precision and recall.
 

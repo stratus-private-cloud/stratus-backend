@@ -271,3 +271,30 @@ func TestAPassIsNotHeldByWhatItCannotRead(t *testing.T) {
 		t.Errorf("the older photograph is still wanted: %v, %v", wanted, err)
 	}
 }
+
+// TestADeletedPhotographLeavesTheIndex is #679: the index in memory kept a
+// photograph that had been deleted, and it took a place among the hits.
+func TestADeletedPhotographLeavesTheIndex(t *testing.T) {
+	fx := newFixture(t)
+	gone := fx.photo(t, "gone.jpg", color.RGBA{R: 255, A: 255})
+	kept := fx.photo(t, "kept.jpg", color.RGBA{R: 255, A: 255})
+	if _, err := fx.service.Batch(t.Context(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := fx.service.Search(t.Context(), "red", 10); err != nil || len(hits) != 2 {
+		t.Fatalf("Search(red) = %+v, %v; want both", hits, err)
+	}
+
+	if err := fx.store.TrashTree(t.Context(), "batch", "edu", gone.Path, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	fx.service.Changed()
+
+	hits, err := fx.service.Search(t.Context(), "red", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].FileID != kept.ID {
+		t.Errorf("Search(red) after a deletion = %+v, want the one that is left", hits)
+	}
+}
