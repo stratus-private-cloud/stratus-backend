@@ -996,3 +996,56 @@ func TestETagOfIsWhatAWriteIsGiven(t *testing.T) {
 		t.Errorf("ETagOf = %q, %v; a write was given %q", tag, err, written.ETag)
 	}
 }
+
+// TestMoveOverReplacesAFileAndNothingElse is #688: a rename over a file that
+// is there, as a client saving through a temporary one asks for.
+func TestMoveOverReplacesAFileAndNothingElse(t *testing.T) {
+	t.Parallel()
+	s, blobs := service(t)
+	old := write(t, s, "notes.txt", "old")
+	write(t, s, "notes.tmp", "new")
+	if _, err := s.Mkdir(t.Context(), owner, "docs"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.MoveOver(t.Context(), owner, "notes.tmp", "notes.txt"); err != nil {
+		t.Fatalf("MoveOver a file: %v", err)
+	}
+	if got := read(t, s, "notes.txt"); got != "new" {
+		t.Errorf("notes.txt holds %q, want what was moved over it", got)
+	}
+	if _, err := s.Stat(t.Context(), owner, "notes.tmp"); !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("the source after the move = %v, want ErrNotFound", err)
+	}
+	if _, err := blobs.Stat(t.Context(), old.BlobKey); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("the replaced blob = %v, want it gone", err)
+	}
+	if batches, err := s.Trash(t.Context(), owner, db.TrashCursor{}, 10); err != nil || len(batches) != 0 {
+		t.Errorf("the trash = %+v, %v; want nothing: a replacement is not a deletion", batches, err)
+	}
+
+	if err := s.MoveOver(t.Context(), owner, "notes.txt", "docs"); !errors.Is(err, db.ErrConflict) {
+		t.Errorf("a file over a folder = %v, want ErrConflict", err)
+	}
+	if err := s.MoveOver(t.Context(), owner, "docs", "notes.txt"); !errors.Is(err, db.ErrConflict) {
+		t.Errorf("a folder over a file = %v, want ErrConflict", err)
+	}
+	if err := s.MoveOver(t.Context(), owner, "notes.txt", "notes.txt"); err != nil {
+		t.Errorf("a file over itself = %v, want nothing done", err)
+	}
+	if err := s.MoveOver(t.Context(), owner, "missing.txt", "missing.txt"); !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("nothing over itself = %v, want ErrNotFound", err)
+	}
+	if err := s.MoveOver(t.Context(), owner, "missing.txt", "docs/a.txt"); !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("nothing onto a free name = %v, want ErrNotFound", err)
+	}
+	if err := s.MoveOver(t.Context(), owner, "notes.txt", "nowhere/notes.txt"); !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("into a missing folder = %v, want ErrNotFound", err)
+	}
+	if err := s.MoveOver(t.Context(), owner, "notes.txt", "docs/notes.txt"); err != nil {
+		t.Errorf("onto a free name: %v", err)
+	}
+	if got := read(t, s, "docs/notes.txt"); got != "new" {
+		t.Errorf("docs/notes.txt holds %q", got)
+	}
+}

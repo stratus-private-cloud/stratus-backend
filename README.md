@@ -528,6 +528,11 @@ What it does and does not do, because each of these is a surprise somewhere:
 - **An upload streams straight into the blob store** and appears whole when the
   client closes the file, as a WebDAV `PUT` does; an overwrite replaces. A
   connection that drops halfway leaves nothing behind.
+- **Saving through a temporary file works**: a rename over a file that is
+  there replaces it when the client asks with `posix-rename`, as sshfs, gvfs
+  and WinSCP do, and what was replaced is gone rather than in the trash. A
+  plain rename onto a taken name is refused, and a folder is never replaced.
+  `statvfs` answers with the room left in the store.
 - **Writes have to be in order.** A client may have a few in flight and they
   are put back in order, but one that writes at random offsets, appends to an
   existing file or resumes an upload part way through is refused — a blob

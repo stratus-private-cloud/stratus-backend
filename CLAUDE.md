@@ -2362,6 +2362,17 @@ Restraint here is principle 3, not laziness:
   last MiB it went past for the same reason, since on S3 a step backwards
   through the blob reader is a new ranged GET.
 
+  **`posix-rename` replaces a file, and is its own method** (#688): saving
+  through a temporary file and a rename over the original is what sshfs, gvfs
+  and WinSCP do, and without `PosixRenameFileCmder` the library hands the
+  extension on as a plain rename, which may not replace. It is
+  `files.MoveOver` -- the destination's row deleted and the source moved in
+  one transaction, the replaced blob dropped after it and not trashed, as an
+  overwrite's is (#272). A folder on either side of a taken name is refused.
+  WebDAV's `MOVE` with `Overwrite: T` is still a `Remove` and a `Move`, two
+  transactions and a line in the trash. `statvfs` is `FreeSpace` as the total
+  and the free room alike, and a pebibyte for a bucket.
+
   **The host key is a row in `settings`, not a file in the data directory**:
   it is not in `config.Settings`, so the page never offers it and
   `settings.Service` passes over it, but it travels with the database backup

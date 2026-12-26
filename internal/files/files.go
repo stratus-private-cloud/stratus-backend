@@ -488,6 +488,51 @@ func (s *Service) Move(ctx context.Context, owner, from, to string) error {
 	return err
 }
 
+// MoveOver is Move for a destination that may be taken: a file renamed over a
+// file replaces it, which is what SFTP's posix-rename means and how sshfs,
+// gvfs and WinSCP save -- a temporary file, then a rename over the original
+// (#688).
+//
+// One transaction, so there is no moment with neither file at the name. What
+// was replaced is dropped and not trashed, as an overwrite's is (#272): it is
+// the previous content of a file, and a trash line per save of an editor would
+// be versioning. A directory on either side of a taken name is ErrConflict.
+func (s *Service) MoveOver(ctx context.Context, owner, from, to string) error {
+	if from == to {
+		_, err := s.Stat(ctx, owner, from)
+		return err
+	}
+	var superseded string
+	err := s.moving(ctx, func(r db.Repo) error {
+		if err := s.requireParent(ctx, r, owner, to); err != nil {
+			return err
+		}
+		switch old, err := r.FileByPath(ctx, owner, to); {
+		case err == nil:
+			moved, ferr := r.FileByPath(ctx, owner, from)
+			if ferr != nil {
+				return ferr
+			}
+			if old.IsDir || moved.IsDir {
+				return fmt.Errorf("%w: only a file replaces a file", db.ErrConflict)
+			}
+			if derr := r.DeleteFile(ctx, owner, to); derr != nil {
+				return derr
+			}
+			superseded = old.BlobKey
+		case !errors.Is(err, db.ErrNotFound):
+			return err
+		}
+		return r.MoveFile(ctx, owner, from, to)
+	})
+	if err != nil {
+		return err
+	}
+	s.drop(context.WithoutCancel(ctx), superseded)
+	s.left()
+	return nil
+}
+
 // Remove deletes path and, if it is a directory, everything under it -- into
 // the trash, which is where deleting goes now (#274).
 //
