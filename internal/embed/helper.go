@@ -32,13 +32,22 @@ func LookupHelper() string {
 	return path
 }
 
+// CallLimit is how long a tower is waited for (#678). A call is tens of
+// milliseconds and a start about a second, so two minutes is a process that
+// is not going to answer -- thrashing with the model mapped on a small
+// machine -- and with no limit it held the one goroutine every background
+// pass runs on, for good: nothing panicked, so nothing started it again.
+const CallLimit = 2 * time.Minute
+
 // tower is one of the model's halves in a process of its own, started by the
 // first call and stopped after idle without one. One call at a time: the
 // process runs one thread, and a second call could only queue inside it.
 type tower struct {
 	bin, model string
 	idle       time.Duration
-	stopped    func() // called with mu held when the process goes
+	// limit is how long one call may take, and CallLimit when it is zero.
+	limit   time.Duration
+	stopped func() // called with mu held when the process goes
 
 	mu    sync.Mutex
 	proc  *process
@@ -75,10 +84,19 @@ func (t *tower) run(ctx context.Context, dtype byte, dims []uint32, data []byte)
 		t.timer.Stop()
 	}
 
+	// Counted from here and not from the wait for the lock: what is limited
+	// is the process, and whoever queues behind it is bounded by the same.
+	limit := t.limit
+	if limit <= 0 {
+		limit = CallLimit
+	}
+	timed, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+
 	// A call abandoned halfway leaves a frame half read, and there is nothing
 	// in the protocol to find the next one by, so the process goes with it.
 	p := t.proc
-	unwatch := context.AfterFunc(ctx, func() { _ = p.cmd.Process.Kill() })
+	unwatch := context.AfterFunc(timed, func() { _ = p.cmd.Process.Kill() })
 	v, err := p.call(dtype, dims, data)
 	unwatch()
 
@@ -90,6 +108,12 @@ func (t *tower) run(ctx context.Context, dtype byte, dims []uint32, data []byte)
 	case ctx.Err() != nil:
 		t.stopLocked()
 		return nil, ctx.Err()
+	case timed.Err() != nil:
+		// The caller is still there, so this is the helper's failure and not
+		// a cancellation: the passes put it off like any other.
+		msg := strings.TrimSpace(p.stderr.String())
+		t.stopLocked()
+		return nil, fmt.Errorf("%w: %s: no answer in %s %s", ErrUnavailable, t.model, limit, msg)
 	default:
 		msg := strings.TrimSpace(p.stderr.String())
 		t.stopLocked()
