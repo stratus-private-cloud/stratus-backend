@@ -153,17 +153,23 @@ func (t *Service) PrepareFrom(ctx context.Context, f db.File, held io.ReadSeeker
 	}
 	made := make(map[thumbSize][]byte, len(passSizes))
 	err := t.read(ctx, f, held, func(body io.ReadSeeker) error {
-		pic, err := t.decode(ctx, f, body, size)
+		var pic decoded
+		err := guarded(ctx, f, ErrNoThumbnail, func() (err error) {
+			if pic, err = t.decode(ctx, f, body, size); err != nil {
+				return err
+			}
+			for _, size := range passSizes {
+				if made[size], err = pic.at(size); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return err
 		}
-		for _, size := range passSizes {
-			if made[size], err = pic.at(size); err != nil {
-				return err
-			}
-		}
 		for _, r := range readers {
-			if err := r.Read(ctx, f, pic.picture(thumbSize(r.Size()))); err != nil {
+			if err := t.hand(ctx, f, pic, r); err != nil {
 				// Its own pass comes round for it, at the price of the read
 				// this was saving.
 				slog.InfoContext(ctx, "reading a photograph beside its thumbnails", "path", f.Path, "err", err)
@@ -189,6 +195,13 @@ func (t *Service) PrepareFrom(ctx context.Context, f db.File, held io.ReadSeeker
 	}
 	t.record(ctx, v, db.ThumbMade)
 	return db.ThumbMade, nil
+}
+
+// hand gives a reader its picture of f.
+func (t *Service) hand(ctx context.Context, f db.File, pic decoded, r Reader) error {
+	return guarded(ctx, f, errPanicked, func() error {
+		return r.Read(ctx, f, pic.picture(thumbSize(r.Size())))
+	})
 }
 
 // wanting is the readers that have a use for f's pixels. One that cannot say
@@ -330,21 +343,23 @@ func (t *Service) Look(ctx context.Context, f db.File, size int, fn func(image.I
 	}
 	var pic decoded
 	err := t.fromStore(ctx, f, func(body io.ReadSeeker) error {
-		var err error
-		pic, err = t.decode(ctx, f, body, box)
-		return err
+		return guarded(ctx, f, ErrNoThumbnail, func() (err error) {
+			pic, err = t.decode(ctx, f, body, box)
+			return err
+		})
 	})
 	if err != nil {
 		return err
 	}
-	if err := fn(pic.picture(thumbSize(size))); err != nil {
+	err = guarded(ctx, f, errPanicked, func() error { return fn(pic.picture(thumbSize(size))) })
+	if err != nil {
 		return err
 	}
 	for _, r := range t.wanting(ctx, f) {
 		if thumbSize(r.Size()) > box {
 			continue
 		}
-		if err := r.Read(ctx, f, pic.picture(thumbSize(r.Size()))); err != nil {
+		if err := t.hand(ctx, f, pic, r); err != nil {
 			slog.InfoContext(ctx, "reading a photograph beside another reader's", "path", f.Path, "err", err)
 		}
 	}

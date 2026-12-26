@@ -26,6 +26,7 @@ import (
 
 	_ "image/gif" // registered so a GIF decodes: its first frame, for an animated one
 	_ "image/png" // registered so a PNG cover decodes
+	"runtime/debug"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files"
@@ -277,18 +278,20 @@ func (t *Service) open(ctx context.Context, f db.File, px int) (io.ReadCloser, i
 // the same path with one entry in it.
 func (t *Service) decodeInto(ctx context.Context, f db.File, sizes []thumbSize, out map[thumbSize][]byte) error {
 	return t.fromStore(ctx, f, func(body io.ReadSeeker) error {
-		pic, err := t.decode(ctx, f, body, largest(sizes))
-		if err != nil {
-			return err
-		}
-		for _, size := range sizes {
-			made, err := pic.at(size)
+		return guarded(ctx, f, ErrNoThumbnail, func() error {
+			pic, err := t.decode(ctx, f, body, largest(sizes))
 			if err != nil {
 				return err
 			}
-			out[size] = made
-		}
-		return nil
+			for _, size := range sizes {
+				made, err := pic.at(size)
+				if err != nil {
+					return err
+				}
+				out[size] = made
+			}
+			return nil
+		})
 	})
 }
 
@@ -336,6 +339,25 @@ func (t *Service) decode(ctx context.Context, f db.File, body io.ReadSeeker, siz
 	// resize.
 	return decoded{src: frame, name: f.Path}, nil
 }
+
+// guarded runs fn with a panic in it turned into an error that is says, about
+// f (#659). A decoder and a scaler read whatever somebody uploaded; unguarded,
+// a panic in the pass ahead was the loop's to recover, which started it again
+// with the same photograph at the head of its queue.
+func guarded(ctx context.Context, f db.File, says error, fn func() error) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.ErrorContext(ctx, "panic drawing a file",
+				"path", f.Path, "err", fmt.Sprint(p), "stack", string(debug.Stack()))
+			err = fmt.Errorf("%w: %q: panicked: %v", says, f.Path, p)
+		}
+	}()
+	return fn()
+}
+
+// errPanicked is a reader that panicked over a picture: its failure and not
+// the picture's, so nothing is written down about the file.
+var errPanicked = errors.New("media: a reader panicked")
 
 // largest is the size a decode has to produce for a set of them, since every
 // smaller one is reduced from it.
