@@ -1088,9 +1088,12 @@ func (r *repo) MoveFile(ctx context.Context, owner, from, to string) error {
 	// halfway. substr is 1-based, so the offset is the character after the old
 	// prefix, and parent_path is rewritten from parent_path rather than from
 	// path so the two assignments cannot depend on each other's order.
+	//
+	// A range and not a LIKE, which here ignores the case of ASCII letters:
+	// moving Photos took what was under photos with it (#655).
 	const moveTree = `UPDATE files
 		SET path = ? || substr(path, ?), parent_path = ? || substr(parent_path, ?)
-		WHERE owner_id = ? AND path LIKE ? ESCAPE '` + sqlutil.LikeEscape + `'`
+		WHERE owner_id = ? AND path >= ? AND path < ?`
 
 	result, err := r.q.ExecContext(ctx, moveOne, to, db.ParentOf(to), owner, from)
 	if err != nil {
@@ -1101,7 +1104,8 @@ func (r *repo) MoveFile(ctx context.Context, owner, from, to string) error {
 	}
 
 	tail := sqlutil.After(from)
-	if _, err := r.q.ExecContext(ctx, moveTree, to, tail, to, tail, owner, sqlutil.Under(from)); err != nil {
+	first, end, _ := db.SubtreeRange(from)
+	if _, err := r.q.ExecContext(ctx, moveTree, to, tail, to, tail, owner, first, end); err != nil {
 		return fmt.Errorf("move the contents of %q to %q: %w", from, to, mapErr(err))
 	}
 	return nil
@@ -1239,17 +1243,17 @@ func ftsPhrase(term string) string {
 // under is the scope predicate and the bind that goes with it, or nothing at
 // all when the search is of the whole library.
 //
-// A LIKE and not a range on the path, which would be a seek and would be
-// wrong: a range depends on the collation ordering punctuation the way bytes
-// do, and what a collation does with "/" is the database's business. LIKE
-// matches characters, and costs nothing here because the full-text index is
-// what drives the query -- the path is already a filter on what it hands back.
+// A range on the path, where the other two engines use a LIKE, and each for
+// its own reason: a range is only right when the column orders the way bytes
+// do, which this one does and PostgreSQL's does not promise, and LIKE here
+// ignores the case of ASCII letters, so a search under Holiday answered with
+// what was under holiday (#655).
 func under(dir string) (string, []any) {
-	if dir == "" {
+	first, end, whole := db.SubtreeRange(dir)
+	if whole {
 		return "", nil
 	}
-	return "\n\t\t  AND f.path LIKE ? ESCAPE '" + sqlutil.LikeEscape + "'",
-		[]any{sqlutil.Under(dir)}
+	return "\n\t\t  AND f.path >= ? AND f.path < ?", []any{first, end}
 }
 
 // Find implements db.Repo.

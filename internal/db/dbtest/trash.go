@@ -24,6 +24,7 @@ func RunTrash(t *testing.T, newRepo func(t *testing.T) db.Repo) {
 	}{
 		{"a trashed row survives a round trip", trashRoundTrip},
 		{"a tree is trashed whole, and nothing beside it", trashTree},
+		{"a tree is trashed without the folder spelled in another case", trashTreeOtherCase},
 		{"two deletions of one path do not collide", trashSamePath},
 		{"a deletion is one entry, named by its root", trashBatches},
 		{"deletions come back newest first, a page at a time", trashPaged},
@@ -361,6 +362,35 @@ func heldKeys(t *testing.T, s db.Repo) {
 	}
 	if none, err := s.HeldInTrash(t.Context(), nil); err != nil || len(none) != 0 {
 		t.Errorf("HeldInTrash of nothing = %q, %v", none, err)
+	}
+}
+
+// trashTreeOtherCase is the sibling that differs in case alone (#655), which
+// is another folder and nobody deleted it.
+func trashTreeOtherCase(t *testing.T, s db.Repo) {
+	ctx := t.Context()
+	for _, dir := range []string{"Photos", "photos"} {
+		if _, err := s.CreateDir(ctx, owner, dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, s, deleted("Photos/gone.jpg"))
+	put(t, s, deleted("photos/kept.jpg"))
+
+	if err := s.TrashTree(ctx, "tree", owner, "Photos", time.Now().UTC().Truncate(db.TimePrecision)); err != nil {
+		t.Fatalf("TrashTree: %v", err)
+	}
+	for _, p := range []string{"photos", "photos/kept.jpg"} {
+		if _, err := s.FileByPath(ctx, owner, p); err != nil {
+			t.Errorf("%q went with it: %v", p, err)
+		}
+	}
+	rows, err := s.TrashedIn(ctx, owner, "tree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Errorf("trashed %d rows, want Photos and the one file in it", len(rows))
 	}
 }
 
