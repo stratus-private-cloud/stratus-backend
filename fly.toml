@@ -19,6 +19,11 @@ primary_region = "cdg"
 # Swap takes the spike more slowly instead.
 swap_size_mb = 512
 
+# Fly waits five seconds between the signal and the kill unless told, and the
+# server takes fifteen to finish what is in flight, then up to a minute to put
+# the tail of an upload in the bucket. A deploy would cut both short (#681).
+kill_timeout = 75
+
 [build]
   image = "ghcr.io/stratus-private-cloud/stratus-backend:main"
 

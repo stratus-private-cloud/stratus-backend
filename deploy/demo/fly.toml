@@ -42,6 +42,11 @@ primary_region = "cdg"
 # proxy answered 502. Swap takes the spike more slowly instead.
 swap_size_mb = 512
 
+# Fly waits five seconds between the signal and the kill unless told, and the
+# server takes fifteen to finish what is in flight, then up to a minute to put
+# the tail of an upload in the bucket. A deploy would cut both short (#681).
+kill_timeout = 75
+
 # The entrypoint exits when the server dies, and the machine has to come back
 # whatever the status was.
 [[restart]]

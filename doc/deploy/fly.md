@@ -43,6 +43,13 @@ size are in it, each with the reason it is what it is.
 - **Upgrading is `fly deploy --app my-stratus --ha=false`**, from anywhere:
   with no `fly.toml` in the directory it deploys the configuration the app
   already has, and `:main` is a moving tag, pulled when you ask for it.
+- **A deploy waits 75 seconds for the server to finish**, `kill_timeout` in
+  the file: Fly's own default is five, under the fifteen the server takes to
+  finish what is in flight and the minute an upload's tail may take to reach
+  the bucket (#681). **An app launched before that line existed does not have
+  it**, since a deploy with no `fly.toml` keeps the configuration the app
+  already has: add `kill_timeout = 75` to the app's own copy of the file and
+  deploy with it once.
 
 ## What a real deploy answered
 
