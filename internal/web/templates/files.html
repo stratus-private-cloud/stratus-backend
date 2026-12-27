@@ -39,14 +39,17 @@
 {{/* The headings are links, because a control that submits itself needs a
      script and this page has none. Each one carries the whole state --
      ordering, direction, and the share token when there is one. */}}
-{{if .Select}}
 <div class="d-flex align-items-baseline gap-2 small mb-2">
+  {{if .Select}}
   <form id="selection" method="post" action="{{.Select}}">
     <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{.MoveTo}}">Move selected</button>
     <button class="btn btn-sm btn-outline-danger" type="submit">Delete selected</button>
   </form>
+  {{end}}
+  {{/* A plain link: the answer is a file, and download keeps a browser from
+       navigating to it. */}}
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{.Zip}}" download>Download as zip</a>
 </div>
-{{end}}
 
 <div class="card">
   <div class="table-responsive">

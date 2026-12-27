@@ -73,6 +73,11 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 		}
 	}
 
+	if r.URL.Query().Has(zipParam) {
+		h.zipped(w, r, user, p)
+		return
+	}
+
 	state, err := listingOf(r)
 	if err != nil {
 		h.badRequest(w, display, "That is not a way to arrange this folder.")
@@ -109,6 +114,7 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 		Here:    href(p),
 		Folders: link(folderPrefix, p),
 	}
+	v.Zip = shared(href(p)+"?"+zipParam, token)
 	if token == "" {
 		v.Select = link(selectedPrefix, p)
 		v.MoveTo = link(movePrefix, p)
