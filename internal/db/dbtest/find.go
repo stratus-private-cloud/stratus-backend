@@ -33,6 +33,7 @@ func RunFind(t *testing.T, newRepo func(t *testing.T) db.Repo) {
 		{"case does not matter", findCase},
 		{"several words are a phrase", findPhrase},
 		{"a word of a title finds the track", findTitles},
+		{"a write that changes no word leaves it found, and one that does moves it", findAfterRewrites},
 		{"an artist and an album are not two hundred tracks", findTagsAreNotTracks},
 		{"an album artist is a result of its own", findArtists},
 		{"an album is a result of its own", findAlbums},
@@ -311,6 +312,51 @@ func findTitles(t *testing.T, s db.Repo) {
 	}
 	if got := foundIn(t, s, db.FindFilter{Text: "nothinghere", Tracks: tracks}); len(got) != 0 {
 		t.Errorf("a word no track is called = %v, want nothing", got)
+	}
+}
+
+// findAfterRewrites is the index kept in step by fewer writes than there are
+// updates (#665): a verdict, the same tags again and the same bytes again
+// change no word, and a new title and a new name each change one.
+func findAfterRewrites(t *testing.T, s db.Repo) {
+	tracks := db.Window{Limit: 50}
+	m := db.Media{Kind: db.KindAudio, IndexedAt: time.Now(), Version: 1, Title: "Foil", Artist: "Autechre", Album: "Amber"}
+	stored := track(t, s, owner, "inbox/seventh.mp3", m)
+	m.FileID = stored.ID
+
+	if err := s.PutThumbVerdict(t.Context(), verdict(stored, db.ThumbRefused, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutMedia(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	put(t, s, file("inbox/seventh.mp3"))
+	if got := foundIn(t, s, db.FindFilter{Text: "foil", Tracks: tracks}); len(got) != 1 {
+		t.Errorf("foil after writes that changed nothing = %v, want the track", got)
+	}
+	if got := found(t, s, "seventh"); len(got) != 1 {
+		t.Errorf("seventh after writes that changed nothing = %v, want the file", got)
+	}
+
+	m.Title = "Glitch"
+	if err := s.PutMedia(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if got := foundIn(t, s, db.FindFilter{Text: "glitch", Tracks: tracks}); len(got) != 1 {
+		t.Errorf("glitch = %v, want the retitled track", got)
+	}
+	if got := foundIn(t, s, db.FindFilter{Text: "foil", Tracks: tracks}); len(got) != 0 {
+		t.Errorf("foil = %v, want nothing: no track is called that any more", got)
+	}
+
+	if err := s.MoveFile(t.Context(), owner, "inbox/seventh.mp3", "inbox/eighth.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	if got := found(t, s, "eighth"); len(got) != 1 {
+		t.Errorf("eighth = %v, want the renamed file", got)
+	}
+	if got := found(t, s, "seventh"); len(got) != 0 {
+		t.Errorf("seventh = %v, want nothing: no file is called that any more", got)
 	}
 }
 

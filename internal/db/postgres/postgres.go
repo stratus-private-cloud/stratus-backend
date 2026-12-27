@@ -361,9 +361,13 @@ func (r *repo) PutMedia(ctx context.Context, m db.Media) error {
 		lat, lon = m.GPS.Latitude, m.GPS.Longitude
 	}
 
-	const query = `INSERT INTO media (` + mediaWriteColumns + `)
+	// sort_at is the gallery's ordering, from both tables: the camera's date,
+	// or the file's arrival. Asked of files inside VALUES, which all three
+	// dialects take, so the row is written once (#665).
+	const query = `INSERT INTO media (` + mediaWriteColumns + `, sort_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-			$20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43)
+			$20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43,
+			COALESCE($8, (SELECT mtime FROM files WHERE id = $1)))
 		ON CONFLICT (file_id) DO UPDATE SET
 			kind = excluded.kind, indexed_at = excluded.indexed_at, version = excluded.version,
 			etag = excluded.etag, error = excluded.error, retry_at = excluded.retry_at,
@@ -380,7 +384,8 @@ func (r *repo) PutMedia(ctx context.Context, m db.Media) error {
 			search_title = excluded.search_title, search_artist = excluded.search_artist,
 			search_album = excluded.search_album,
 			search_album_artist = excluded.search_album_artist,
-			search_photo = excluded.search_photo`
+			search_photo = excluded.search_photo,
+			sort_at = excluded.sort_at`
 
 	_, err = r.q.ExecContext(ctx, query,
 		m.FileID, string(m.Kind), m.IndexedAt, m.Version, m.ETag, m.Error, retryAt, takenAt,
@@ -393,14 +398,6 @@ func (r *repo) PutMedia(ctx context.Context, m db.Media) error {
 		return fmt.Errorf("put media for file %d: %w", m.FileID, mapErr(err))
 	}
 
-	// The gallery's ordering, from both tables. A second statement rather than
-	// an expression in the upsert, which could not see the files row in all
-	// three dialects the same way. See sort_at in the schema.
-	const sortAt = `UPDATE media SET sort_at = COALESCE(taken_at, (SELECT mtime FROM files WHERE files.id = media.file_id))
-		WHERE file_id = $1`
-	if _, err = r.q.ExecContext(ctx, sortAt, m.FileID); err != nil {
-		return fmt.Errorf("sort media for file %d: %w", m.FileID, mapErr(err))
-	}
 	return nil
 }
 
