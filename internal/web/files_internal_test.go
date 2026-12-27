@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 )
 
 // TestToPath is where the URL becomes a path in somebody's tree, so it is
@@ -165,5 +166,30 @@ func TestTitleOf(t *testing.T) {
 		if got := titleOf(tt.dir, tt.root); got != tt.want {
 			t.Errorf("titleOf(%q, %q) = %q, want %q", tt.dir, tt.root, got, tt.want)
 		}
+	}
+}
+
+// A thumbnail is cached for a year under its address, so the address has to
+// move when the generator does and not only when the file does (#680).
+func TestAThumbnailAddressCarriesTheGeneration(t *testing.T) {
+	t.Parallel()
+
+	f := db.File{Path: "photos/beach.jpg", ETag: `"abc"`}
+	want := "v=" + thumbVersion(files.DerivedGeneration, f)
+
+	for name, got := range map[string]string{
+		"a tile": thumbURL(f, tileThumb),
+		"a row":  rowThumb(f, ""),
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s is at %q, which does not carry %q", name, got, want)
+		}
+	}
+
+	if thumbVersion(files.DerivedGeneration, f) == thumbVersion(files.DerivedGeneration+1, f) {
+		t.Error("a raised generation leaves the address where it was")
+	}
+	if thumbVersion(1, f) == thumbVersion(1, db.File{ETag: `"abd"`}) {
+		t.Error("a changed file leaves the address where it was")
 	}
 }

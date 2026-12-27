@@ -5,13 +5,13 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"net/url"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 	"github.com/stratus-private-cloud/stratus-backend/internal/media"
 	"github.com/stratus-private-cloud/stratus-backend/internal/media/thumb"
 )
@@ -255,12 +255,12 @@ func entries(children []db.File, states map[int64]rowState, token, cover string)
 	return out
 }
 
-// rowThumb is where a row's picture of f is asked for. The ETag is in it so the
+// rowThumb is where a row's picture of f is asked for. Its version is in it so the
 // answer can be cached for a year, and the signature so a shared listing is not
 // a column of broken images.
 func rowThumb(f db.File, token string) string {
 	return shared(link(thumbPrefix, f.Path)+"?size="+strconv.Itoa(listThumb)+
-		"&v="+url.QueryEscape(f.ETag), token)
+		"&v="+thumbVersion(files.DerivedGeneration, f), token)
 }
 
 // folderCover is the thumbnail of dir's artwork for the tracks in a page of it,

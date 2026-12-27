@@ -41,6 +41,8 @@ const DerivedPrefix = "derived/"
 // and it exists because that half had no such thing: a thumbnail made before
 // the EXIF fix stayed sideways for good, since a derived key is a pure function
 // of its parent's and nothing in it could say the generator had moved (#161).
+// The web UI puts it in a thumbnail's address for the same reason, since a
+// browser keeps one for a year (#680).
 //
 // It lives here and not beside the generator because this is where the sweep
 // reads it back, which is the same reason the rest of the shape does. Whoever
