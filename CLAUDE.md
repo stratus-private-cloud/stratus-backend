@@ -2304,7 +2304,9 @@ Restraint here is principle 3, not laziness:
   ours, from the counter and the tombstones the schema keeps, and
   `sync-token`, `getctag` and `supported-report-set` are spliced into the
   library's own `PROPFIND` answer by parsing it and moving the three out of
-  its 404 -- so everything else about a calendar stays the library's. The XML
+  its 404 -- so everything else about a calendar stays the library's. The
+  answer is kept in a recorder of our own to be rewritten, up to 16 MiB; one
+  past that goes out as the library wrote it, without the three (#676). The XML
   types are redeclared because the library's are `internal/`, and a property
   keeps no attributes on the way through, since the only ones it has are the
   namespace declarations the encoder writes again. A deletion is remembered
