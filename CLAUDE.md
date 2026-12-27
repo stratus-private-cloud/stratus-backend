@@ -1581,6 +1581,20 @@ backfill would have been each engine's own `lower()`, which is the divergence
 folding in Go removes. It costs a pass over the library, and `/status` is where
 somebody watches it.
 
+**The place is in it since #682**, because the reason against it stopped
+being true: `internal/places` names a position from a table in the binary,
+so `Fold` adds the town and the country, and `internal/db` imports a package
+that is the stdlib and a file. One spelling per town, GeoNames', so `lisbon`
+and not `lisboa`; alternate names are a bigger table and were not taken.
+**This time something does backfill**, and not by `media.Version`: the
+position is already on the row, and a version bump would fetch every file
+from the store to learn it again. `App.namePlaces` reads the rows with a
+position through `PlacedMedia` and puts each back through `PutMedia`, so the
+folding is still Go's, and writes `db.PlacesGeneration` down beside the
+settings when it has finished -- a pass cut short starts again, since writing
+a row twice is the same row. Raising that constant is how a new table of
+towns reaches the rows already written.
+
 **An artist and an album are the fourth and fifth, and the track bucket lost
 something to pay for them** (#262). Searching somebody's name used to come back
 as everything they ever recorded -- two hundred rows where one line would do --

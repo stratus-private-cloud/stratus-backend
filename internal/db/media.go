@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/stratus-private-cloud/stratus-backend/internal/places"
 )
 
 // Kind is what an extractor decided a file is.
@@ -142,11 +144,10 @@ type Folded struct {
 	// keys the album and artist listings group by.
 	Album, AlbumArtist string
 	// Photo is what a photograph can be found by, which is not its name: the
-	// camera, and the year it was taken. Not the month, which has a name only
-	// in some language -- English here, and a promise to keep in every other
-	// one after that -- and not where it was taken, because a coordinate is two
-	// numbers and turning one into "Lisbon" is a service this project does not
-	// have.
+	// camera, the year it was taken, and the town and country it was taken in
+	// (#682). Not the month, which has a name only in some language -- English
+	// here, and a promise to keep in every other one after that. The town has
+	// one spelling for the same reason, GeoNames' own: Lisbon and not Lisboa.
 	Photo string
 }
 
@@ -157,8 +158,28 @@ func (m Media) Fold() Folded {
 		Artist:      fold(m.Artist),
 		Album:       fold(m.Album),
 		AlbumArtist: fold(m.AlbumArtist),
-		Photo:       fold(m.Camera, taken(m.TakenAt)),
+		Photo:       fold(m.Camera, taken(m.TakenAt), placed(m.GPS)),
 	}
+}
+
+// PlacesGeneration is raised when what placed answers changes -- the table of
+// towns, or what is taken from it -- so that the rows already written are
+// folded again (#682). Reading a file again would be media.Version, and this
+// is not that: the position is on the row.
+const PlacesGeneration = 1
+
+// placed is the town and the country nearest to where a photograph was taken,
+// named by the table built into the binary, and nothing for one with no
+// position or one too far from any town.
+func placed(at *GPS) string {
+	if at == nil {
+		return ""
+	}
+	p, ok := places.Nearest(at.Latitude, at.Longitude)
+	if !ok {
+		return ""
+	}
+	return p.Town + " " + p.Country
 }
 
 // taken is the year a photograph was taken, as a word, and nothing at all when

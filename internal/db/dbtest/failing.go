@@ -35,7 +35,7 @@ var ErrInjected = errors.New("dbtest: injected failure")
 // test asking for one would silently never fail.
 var repoMethods = []string{
 	"PutFile", "CreateDir", "FileByPath", "ListFiles", "FilesNamed", "ListFilesPage", "MoveFile", "DeleteFile",
-	"BlobKeys", "HeldKeys", "HeldInTrash", "PutMedia", "MediaByFile", "MediaCounts", "MediaStates", "PendingThumbs", "PendingEmbeddings", "WantsEmbedding", "FilesByID",
+	"BlobKeys", "HeldKeys", "HeldInTrash", "PutMedia", "MediaByFile", "PlacedMedia", "MediaCounts", "MediaStates", "PendingThumbs", "PendingEmbeddings", "WantsEmbedding", "FilesByID",
 	"PutUpload", "UploadByID", "DeleteUpload", "ExpiredUploads",
 	"Find", "TrackByFile", "CreatePlaylist", "Playlists", "PlaylistByID", "LockPlaylist", "PlaylistTracks",
 	"UpdatePlaylist", "SetPlaylistTracks", "Timeline", "Around", "Months",
@@ -365,6 +365,14 @@ func (f *failingRepo) ListFilesPage(
 		return nil, err
 	}
 	return f.Repo.ListFilesPage(ctx, owner, dir, order, after, limit)
+}
+
+// PlacedMedia implements db.Repo.
+func (f *failingRepo) PlacedMedia(ctx context.Context, after int64, limit int) ([]db.Media, error) {
+	if err := f.fails("PlacedMedia"); err != nil {
+		return nil, err
+	}
+	return f.Repo.PlacedMedia(ctx, after, limit)
 }
 
 // MediaByFile implements db.Repo.

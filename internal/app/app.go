@@ -431,6 +431,7 @@ func (a *App) Run(ctx context.Context) error {
 	// Every loop starts whatever its setting says, and one that is off
 	// waits for the setting to change rather than not being there (#397).
 	start("collecting orphan blobs", a.collectPeriodically)
+	start("naming where photographs were taken", a.namePlaces)
 	if deps.Files != nil && deps.Scratch != "" {
 		start("backing up the database", a.backupPeriodically)
 	}

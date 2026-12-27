@@ -415,6 +415,21 @@ func (r *repo) MediaByFile(ctx context.Context, fileID int64) (db.Media, error) 
 	return m, nil
 }
 
+// PlacedMedia implements db.MediaIndex.
+func (r *repo) PlacedMedia(ctx context.Context, after int64, limit int) ([]db.Media, error) {
+	const query = `SELECT ` + mediaColumns + ` FROM media
+		WHERE file_id > $1 AND latitude IS NOT NULL
+		ORDER BY file_id LIMIT $2`
+
+	out, err := sqlutil.Collect(ctx, r.q, func(rows *sql.Rows) (db.Media, error) {
+		return sqlutil.ScanMedia(rows, times)
+	}, query, after, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list media with a position: %w", mapErr(err))
+	}
+	return out, nil
+}
+
 // PendingMedia implements db.MediaIndex.
 func (r *repo) PendingMedia(ctx context.Context, version int, now time.Time, limit int) ([]db.File, error) {
 	// The queue is this LEFT JOIN. A row with an error counts as done, or a

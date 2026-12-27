@@ -15,6 +15,7 @@ import (
 	"io"
 	"log/slog"
 	"runtime/debug"
+	"strconv"
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/calendar"
@@ -602,6 +603,64 @@ func (a *App) importPeriodically(ctx context.Context, deps Deps) {
 // restartPause is how long a background loop that panicked waits before it is
 // started again, so that one which panics on every pass does not spin.
 const restartPause = time.Minute
+
+// placesSetting is the row that says which names of places the library is
+// folded with, kept the way sweepSetting is.
+const placesSetting = "STRATUS_PLACES_FOLDED"
+
+// placesBatch is how many rows one step of that pass reads and writes.
+const placesBatch = 200
+
+// namePlaces folds again every photograph that carries a position, once per
+// db.PlacesGeneration, so that one indexed before a town was part of its
+// search text is found by it (#682). The position is on the row, so nothing
+// is read from the store: raising media.Version would have fetched every file
+// to learn what is already known.
+//
+// Not a transaction around the lot: writing a row twice is the same row, so a
+// pass cut short starts again and the mark goes down only at the end.
+func (a *App) namePlaces(ctx context.Context, deps Deps) {
+	want := strconv.Itoa(db.PlacesGeneration)
+	stored, err := deps.Database.Settings(ctx)
+	if err != nil || stored[placesSetting] == want {
+		if err != nil && !errors.Is(err, context.Canceled) {
+			slog.Error("reading which places the library is named with", "err", err)
+		}
+		return
+	}
+
+	var after int64
+	named := 0
+	for {
+		var rows []db.Media
+		rows, err = deps.Database.PlacedMedia(ctx, after, placesBatch)
+		for _, m := range rows {
+			if err != nil {
+				break
+			}
+			after = m.FileID
+			// One deleted since it was listed is not a failure.
+			if err = deps.Database.PutMedia(ctx, m); errors.Is(err, db.ErrNotFound) {
+				err = nil
+			}
+			named++
+		}
+		if err != nil {
+			if !errors.Is(err, context.Canceled) {
+				slog.Error("naming where photographs were taken", "err", err)
+			}
+			return
+		}
+		if len(rows) < placesBatch {
+			break
+		}
+	}
+	if err = deps.Database.PutSetting(ctx, placesSetting, want, time.Now()); err != nil {
+		slog.Error("keeping which places the library is named with", "err", err)
+		return
+	}
+	slog.Info("photographs are found by where they were taken", "photographs", named)
+}
 
 // keepRunning runs fn and starts it again when it panics, until ctx ends or fn
 // returns.
