@@ -601,3 +601,11 @@ func TestLimitPoolCapsThePool(t *testing.T) {
 		t.Errorf("MaxOpenConnections = %d, want %d", got, MaxOpenConns)
 	}
 }
+
+func TestNameStartCountsCharacters(t *testing.T) {
+	for dir, want := range map[string]int{"": 1, "a": 3, "Édith Piaf": 12, "a/b": 5} {
+		if got := NameStart(dir); got != want {
+			t.Errorf("NameStart(%q) = %d, want %d", dir, got, want)
+		}
+	}
+}
