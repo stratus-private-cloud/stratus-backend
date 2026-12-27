@@ -235,14 +235,14 @@ func (r *repo) FilesNamed(ctx context.Context, owner, dir string, names []string
 	if len(names) == 0 {
 		return nil, nil
 	}
-	args := []any{owner, dir}
+	args := []any{owner, dir, sqlutil.NameStart(dir)}
 	marks := make([]string, len(names))
 	for i, name := range names {
-		args = append(args, strings.ToLower(db.JoinPath(dir, name)))
-		marks[i] = "$" + strconv.Itoa(i+3)
+		args = append(args, strings.ToLower(name))
+		marks[i] = "$" + strconv.Itoa(i+4)
 	}
 	query := `SELECT ` + fileColumns + ` FROM files
-		WHERE owner_id = $1 AND parent_path = $2 AND NOT is_dir AND LOWER(path) IN (` + strings.Join(marks, ", ") + `)`
+		WHERE owner_id = $1 AND parent_path = $2 AND NOT is_dir AND LOWER(SUBSTR(path, $3)) IN (` + strings.Join(marks, ", ") + `)`
 	out, err := sqlutil.Collect(ctx, r.q, scanFileRow, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("look in %q by name: %w", dir, mapErr(err))
