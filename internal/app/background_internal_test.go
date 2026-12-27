@@ -10,8 +10,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -492,4 +494,58 @@ func TestTheSweepIsCountedFromTheLastOne(t *testing.T) {
 			t.Errorf("kept %+v, want a pass just now that says what failed", got)
 		}
 	})
+}
+
+// puts counts the media rows written through a store.
+type puts struct {
+	db.Store
+	n atomic.Int64
+}
+
+func (p *puts) PutMedia(ctx context.Context, m db.Media) error {
+	p.n.Add(1)
+	return p.Store.PutMedia(ctx, m)
+}
+
+// TestPlacesAreNamedOncePerGeneration: the rows with a position are folded
+// again, the mark is written, and a second start reads the mark and writes
+// nothing. A pass the database stops halfway leaves no mark behind.
+func TestPlacesAreNamedOncePerGeneration(t *testing.T) {
+	t.Parallel()
+	blobs, meta := filestest.Backends(t)
+	service := files.New(blobs, meta)
+	for name, gps := range map[string]*db.GPS{
+		"lisbon.jpg": {Latitude: 38.7223, Longitude: -9.1393},
+		"plain.jpg":  nil,
+	} {
+		f, err := service.Write(t.Context(), "edu", name, strings.NewReader("x"), 1, "image/jpeg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = meta.PutMedia(t.Context(), db.Media{FileID: f.ID, Kind: db.KindImage, IndexedAt: time.Now(), Version: 1, GPS: gps}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := New(config.Config{}, "test", "2026-01-01T09:30:00Z")
+
+	for _, method := range []string{"Settings", "PlacedMedia", "PutMedia", "PutSetting"} {
+		a.namePlaces(t.Context(), Deps{Database: dbtest.FailOn(t, meta, method)})
+		if stored, _ := meta.Settings(t.Context()); stored[placesSetting] != "" {
+			t.Fatalf("a pass with %s failing left its mark", method)
+		}
+	}
+
+	counted := &puts{Store: meta}
+	a.namePlaces(t.Context(), Deps{Database: counted})
+	if got := counted.n.Load(); got != 1 {
+		t.Errorf("the pass wrote %d rows, want the one with a position", got)
+	}
+	stored, err := meta.Settings(t.Context())
+	if err != nil || stored[placesSetting] != strconv.Itoa(db.PlacesGeneration) {
+		t.Fatalf("the mark = %q, %v", stored[placesSetting], err)
+	}
+	a.namePlaces(t.Context(), Deps{Database: counted})
+	if got := counted.n.Load(); got != 1 {
+		t.Errorf("a second start wrote again: %d rows", got)
+	}
 }

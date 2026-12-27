@@ -38,6 +38,7 @@ func RunFind(t *testing.T, newRepo func(t *testing.T) db.Repo) {
 		{"an album is a result of its own", findAlbums},
 		{"a camera and a year find a photograph", findPhotos},
 		{"a photograph with nothing recorded is not found by nothing", findPhotosBlank},
+		{"a town and a country find a photograph", findPhotosByPlace},
 		{"a search sees one owner", findOwner},
 		{"an empty term finds nothing", findEmpty},
 		{"a half nobody asked for is not answered", findUnwanted},
@@ -408,6 +409,61 @@ func findPhotos(t *testing.T, s db.Repo) {
 	// And the half nobody asked for stays empty, as it does for the others.
 	if got := foundIn(t, s, db.FindFilter{Text: "olympus", Files: window}); len(got) != 0 {
 		t.Errorf("a camera matched a file name: %v", got)
+	}
+}
+
+// findPhotosByPlace: where a photograph was taken is two numbers, and what it
+// is found by is the town and the country they are in (#682). PlacedMedia is
+// the other half: the rows a change to those names has to fold again.
+func findPhotosByPlace(t *testing.T, s db.Repo) {
+	at := func(name string, gps *db.GPS) int64 {
+		stored := put(t, s, file(name))
+		if err := s.PutMedia(t.Context(), db.Media{
+			FileID: stored.ID, Kind: db.KindImage, IndexedAt: time.Now(), Version: 1, GPS: gps,
+		}); err != nil {
+			t.Fatalf("PutMedia(%q): %v", name, err)
+		}
+		return stored.ID
+	}
+	lisbon := at("camera/IMG_0050.JPG", &db.GPS{Latitude: 38.7223, Longitude: -9.1393})
+	munich := at("camera/IMG_0051.JPG", &db.GPS{Latitude: 48.1372, Longitude: 11.5755})
+	at("camera/IMG_0052.JPG", nil)
+	// The middle of the Atlantic, which is nobody's town.
+	ocean := at("camera/IMG_0053.JPG", &db.GPS{Latitude: 30, Longitude: -40})
+
+	window := db.Window{Limit: 50}
+	for term, want := range map[string][]string{
+		"lisbon":   {"camera/IMG_0050.JPG"},
+		"Portugal": {"camera/IMG_0050.JPG"},
+		"munich":   {"camera/IMG_0051.JPG"},
+		"germany":  {"camera/IMG_0051.JPG"},
+		"lisboa":   nil,
+	} {
+		if got := foundIn(t, s, db.FindFilter{Text: term, Photos: window}); !slices.Equal(got, want) {
+			t.Errorf("%q found %v, want %v", term, got, want)
+		}
+	}
+
+	var ids []int64
+	after := int64(0)
+	for {
+		page, err := s.PlacedMedia(t.Context(), after, 2)
+		if err != nil {
+			t.Fatalf("PlacedMedia: %v", err)
+		}
+		for _, m := range page {
+			if m.GPS == nil {
+				t.Errorf("file %d came back without its position", m.FileID)
+			}
+			ids = append(ids, m.FileID)
+			after = m.FileID
+		}
+		if len(page) < 2 {
+			break
+		}
+	}
+	if !slices.Equal(ids, []int64{lisbon, munich, ocean}) {
+		t.Errorf("PlacedMedia = %v, want %v", ids, []int64{lisbon, munich, ocean})
 	}
 }
 

@@ -183,6 +183,11 @@ type MediaIndex interface {
 	// MediaByFile returns the metadata for a file, or ErrNotFound.
 	MediaByFile(ctx context.Context, fileID int64) (Media, error)
 
+	// PlacedMedia returns the rows that carry a position, by file id from
+	// after, for the pass that folds them again when the names of places
+	// change (#682). Whole rows, because what it does with one is PutMedia.
+	PlacedMedia(ctx context.Context, after int64, limit int) ([]Media, error)
+
 	// PendingMedia returns files that have never been indexed, were indexed by
 	// an extractor older than version, were indexed from different bytes than
 	// the ones the row now points at, or failed in a way worth trying again by

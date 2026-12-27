@@ -1261,7 +1261,7 @@ television refused in the first place.
 **There is a search box in the bar at the top.** It finds a file or a folder by
 its **name** -- not its path, so a word in a folder finds the folder and not the
 thousand photographs under it -- a track by its title, an artist, an album, and
-a photograph by its camera or its year.
+a photograph by its camera, its year or the town it was taken in.
 Whole words, and several of them mean those words in that order; it does not
 match half a word, and it does not rank -- results come back in path order, so
 the same search twice is the same answer and the next page resumes exactly
@@ -1295,9 +1295,14 @@ beside the rest like events and contacts. Nobody unnamed, and nothing at all
 with faces off.
 
 Each part shows fifty at a time and offers the rest, which opens that part on
-its own: `/search?q=sunset&in=files`. What is not in it yet is a place: a
-photograph knows where it was taken as two numbers, and turning those into
-"Lisbon" means asking a service somewhere else.
+its own: `/search?q=sunset&in=files`.
+
+**A photograph is found by where it was taken too**: the nearest town and its
+country, named from the table of towns built into the binary, so nothing is
+asked of anybody. One spelling each, GeoNames' own, which is the English one
+where there is one -- `lisbon` and `munich` find photographs, `lisboa` and
+`münchen` do not. The photographs already indexed are named once, in the
+background, the first time a version with this starts.
 
 **A photograph can also be found by what is in it**, which is off by default:
 `STRATUS_SEMANTIC_SEARCH=on` (also on the Settings page). `perro en la playa`,
