@@ -967,6 +967,15 @@ Hard constraints, in the same spirit as the rest of the project:
   same to the rows already written. Only the grouping column changes; the
   track's own artist stays as tagged. "&" against "And" and a collaboration
   with no album artist tag are still separate artists.
+
+  **That lookup has an index of its own** (#664, migration 0018): `(kind,
+  search_album_artist, album_artist)`. Nothing served it, so every `PutMedia`
+  of a track read every audio row and a first pass grew with the square of
+  the library. On fifty thousand tracks a `PutMedia` went from 68 ms to 1.9
+  on SQLite, 20.5 to 2.6 on PostgreSQL and 112 to 5 on MySQL -- what the
+  write costs without the query, to within half a millisecond -- and the pass
+  from 27m50s, 9m47s and 50m39s to 2m10s, 2m24s and 5m40s. MySQL's is on
+  prefixes, so it finds the rows and does not cover them.
 - **Renaming and deleting are pages, not buttons in the row.** Each is a GET
   that asks and a POST that does: a rename needs a name typed into something,
   and a delete takes a folder with everything in it. The page stays now that
