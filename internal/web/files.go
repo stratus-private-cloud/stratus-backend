@@ -111,6 +111,7 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 	}
 	if token == "" {
 		v.Select = link(selectedPrefix, p)
+		v.MoveTo = link(movePrefix, p)
 	}
 	if more {
 		v.NextPage = shared(href(p)+"?"+state.query("after",

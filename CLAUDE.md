@@ -974,6 +974,18 @@ Hard constraints, in the same spirit as the rest of the project:
   by `form=`, since a form cannot hold the rows' own and htmx appends rows
   later; select-all is `select.js` and ticks only what has loaded.
 
+  **Moving is the same boxes at `/move-selected/<folder>`** (#684), a second
+  button on the one form by `formaction`. The question is where to, a typed
+  path that must already be a folder, and each name is a `Move` of its own:
+  one whose name is taken there, or a folder into itself, stays and is said,
+  and the rest goes. Never `MoveOver` -- that is a save, and this is filing. No
+  folder picker, which would be a page with state.
+
+  **`/empty-trash` destroys every deletion at once**, the reader's and the
+  unaccounted, by `files.DestroyAllTrashed`: a `DestroyTrashed` per deletion,
+  so #658's guarantees are each one's. Not under `/destroy/`, where it would
+  be a deletion that happened to be called that.
+
   **Two kinds of row and two sections** (#276). A deletion has a path and
   comes back; a blob the sweep could not account for has only a key, so it
   cannot, and the page says that by not drawing the button rather than by

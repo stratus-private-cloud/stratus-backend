@@ -52,6 +52,35 @@ func (s *Service) EmptyTrash(ctx context.Context, before time.Time) (Emptied, er
 	return done, nil
 }
 
+// DestroyAllTrashed destroys every deletion of one owner, whatever its age:
+// the trash emptied by hand (#684). A deletion at a time like the pass above,
+// and by the cursor rather than from the top each time, so one that will not
+// go is not asked again for ever.
+func (s *Service) DestroyAllTrashed(ctx context.Context, owner string) (Emptied, error) {
+	const page = 100
+	var done Emptied
+	var after db.TrashCursor
+	for {
+		batches, err := s.Trash(ctx, owner, after, page)
+		if err != nil {
+			return done, err
+		}
+		for _, b := range batches {
+			files, bytes, derr := s.DestroyTrashed(ctx, owner, b.ID)
+			done.Batches++
+			done.Files += files
+			done.Bytes += bytes
+			if derr != nil {
+				return done, derr
+			}
+			after = db.TrashCursor{DeletedAt: b.DeletedAt, Batch: b.ID}
+		}
+		if len(batches) < page {
+			return done, nil
+		}
+	}
+}
+
 // DestroyTrashed throws a deletion away for good: the rows first and the bytes
 // after, which is the order every delete here follows. The other way round, a
 // crash in between would leave the trash showing something whose bytes are

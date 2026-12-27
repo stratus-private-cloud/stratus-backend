@@ -420,3 +420,38 @@ func TestRestoreSurvivesNothing(t *testing.T) {
 		}
 	}
 }
+
+// TestEmptyingTheTrashByHand: every deletion of one owner goes, past the page
+// the loop reads them in, and a database that fails stops it and says so.
+func TestEmptyingTheTrashByHand(t *testing.T) {
+	t.Parallel()
+	blobs, meta := breakable(t)
+	working := files.New(blobs, meta)
+	const deletions = 101
+	for range deletions {
+		if _, err := working.Write(t.Context(), owner, "notes.txt", strings.NewReader("hello"), 5, "text/plain"); err != nil {
+			t.Fatal(err)
+		}
+		if err := working.Remove(t.Context(), owner, "notes.txt"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, method := range []string{"TrashBatches", "TrashedIn"} {
+		broken := files.New(blobs, dbtest.FailOn(t, meta, method))
+		if _, err := broken.DestroyAllTrashed(t.Context(), owner); !errors.Is(err, dbtest.ErrInjected) {
+			t.Fatalf("with %s failing = %v, want the injected failure", method, err)
+		}
+	}
+
+	done, err := working.DestroyAllTrashed(t.Context(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Batches != deletions || done.Files != deletions || done.Bytes != 5*deletions {
+		t.Errorf("emptied %+v, want %d deletions of five bytes", done, deletions)
+	}
+	if batches, _ := working.Trash(t.Context(), owner, db.TrashCursor{}, 10); len(batches) != 0 {
+		t.Errorf("%d deletions are left", len(batches))
+	}
+}

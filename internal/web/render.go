@@ -52,6 +52,8 @@ const (
 	pageStatus    = "status.html"
 	pageTrash     = "trash.html"
 	pageDestroy   = "destroy.html"
+	pageEmpty     = "empty.html"
+	pageMove      = "move.html"
 	pageShare     = "share.html"
 	pageShared    = "shared.html"
 	pageError     = "error.html"
@@ -92,6 +94,8 @@ var pages = map[string]*template.Template{
 	pageStatus:    parse(pageStatus),
 	pageTrash:     parse(pageTrash),
 	pageDestroy:   parse(pageDestroy),
+	pageEmpty:     parse(pageEmpty),
+	pageMove:      parse(pageMove),
 	pageShare:     parse(pageShare),
 	pageShared:    parse(pageShared),
 	pageError:     parse(pageError),
@@ -272,6 +276,10 @@ type view struct {
 	// offers none.
 	Names  []string
 	Select string
+	// MoveTo is where the same checkboxes post to be moved (#684), and To the
+	// folder the move page's field holds.
+	MoveTo string
+	To     string
 	// Info is what is known about one file: the page, and the row a listing
 	// opens under it.
 	Info *infoView

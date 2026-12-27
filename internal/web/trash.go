@@ -35,6 +35,10 @@ const (
 	// wrongly.
 	destroyPrefix = "/destroy/"
 	restorePrefix = "/restore/"
+	// emptyPath is where the whole trash is destroyed at once (#684). Not
+	// under /destroy/, where it would be a deletion that happened to be called
+	// that.
+	emptyPath = "/empty-trash"
 	// trashPageSize is a page of deletions, not of files. Fifty accidents is
 	// already more than anybody has.
 	trashPageSize = 50
@@ -70,7 +74,7 @@ func (h *handler) trash(w http.ResponseWriter, r *http.Request, user string) {
 	}
 
 	v := view{
-		Title: "Trash", User: user, Here: trashPrefix,
+		Title: "Trash", User: user, Here: trashPrefix, Action: emptyPath,
 		Deletions: deletions(page),
 		TrashSize: humanBytes(totals.Bytes),
 		Kept:      h.keptDays(),
@@ -131,6 +135,35 @@ func (h *handler) destroy(w http.ResponseWriter, r *http.Request, user string) {
 	if err != nil {
 		h.fail(w, r, user, err)
 		return
+	}
+	redirectLocal(w, r, trashPrefix)
+}
+
+// emptyForm asks before the whole trash goes, saying how much that is.
+func (h *handler) emptyForm(w http.ResponseWriter, r *http.Request, user string) {
+	var held int64
+	for _, owner := range []string{user, ""} {
+		totals, err := h.files.TrashTotals(r.Context(), owner)
+		if err != nil {
+			h.fail(w, r, user, err)
+			return
+		}
+		held += totals.Bytes
+	}
+	h.render(w, http.StatusOK, pageEmpty, view{
+		Title: "Empty the trash", User: user,
+		Action: emptyPath, Back: trashPrefix, TrashSize: humanBytes(held),
+	})
+}
+
+// empty destroys everything the page lists: this reader's deletions and what
+// the sweep could not account for, the same two scopes destroy answers to.
+func (h *handler) empty(w http.ResponseWriter, r *http.Request, user string) {
+	for _, owner := range []string{user, ""} {
+		if _, err := h.files.DestroyAllTrashed(r.Context(), owner); err != nil {
+			h.fail(w, r, user, err)
+			return
+		}
 	}
 	redirectLocal(w, r, trashPrefix)
 }

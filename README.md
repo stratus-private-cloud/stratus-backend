@@ -1131,7 +1131,10 @@ parameter.
 What it does today is sign you in, walk the tree, hand you a file, take one
 back, make a folder to put it in, and rename or delete what is there --
 several at once by ticking their rows, asked once for the lot and each still a
-deletion of its own in the trash. Ticking every row shown is the one part that
+deletion of its own in the trash. The same ticked rows can be **moved to another
+folder**, whose path you type: it has to exist, and a name already taken there
+stays where it was rather than being written over. The trash page **empties
+the whole trash** at once, after asking. Ticking every row shown is the one part that
 needs JavaScript, and it ticks only what has loaded. The
 calendars answer over CalDAV, and **Calendar** in the menu under your name is a month of one of
 them: a grid on a wide screen and a list of the days with something on them on
@@ -2230,7 +2233,7 @@ Working now:
 - Faces found in photographs and grouped into people, opt-in and on this
   machine, with a page per person to name and merge them. `STRATUS_FACES=on`.
 - A web UI: sign in, walk the tree, open or download a file, upload one, make a folder,
-  rename and delete, see what the indexer found about a file, a gallery of every photo by date -- also served as
+  rename, move and delete, see what the indexer found about a file, a gallery of every photo by date -- also served as
   folders by date over WebDAV -- and a music library to browse and play. A signed-cookie session and a CSP that allows nothing but
   the binary's own assets.
 - Calendar events over CalDAV, discovered from the bare address, with
