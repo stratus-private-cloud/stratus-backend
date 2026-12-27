@@ -280,6 +280,8 @@ type view struct {
 	// folder the move page's field holds.
 	MoveTo string
 	To     string
+	// Zip is where the folder being listed is downloaded as one file (#683).
+	Zip string
 	// Info is what is known about one file: the page, and the row a listing
 	// opens under it.
 	Info *infoView

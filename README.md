@@ -1588,6 +1588,13 @@ directly instead of a phone proxying the film, and a folder renders the same
 listing with everything that writes taken out of it. A folder link reaches
 what is under it and nothing above it.
 
+**A folder downloads as one file**: **Download as zip** on any listing, which
+is that folder's address with `?zip` -- so the person a folder was shared with
+gets it in one click too. It is stored and not compressed, since photographs
+and films already are, and it is made as it is sent: there is no size up
+front, so a browser shows no percentage and a download that breaks starts
+again. On S3 every file in it is a request to the bucket.
+
 **Nothing is written down**, and the three consequences are worth knowing before
 you send one. There is no list of what has been shared. There is no withdrawing
 one link on its own — changing `STRATUS_PASSWORD` withdraws every link at once,

@@ -595,6 +595,16 @@ Hard constraints, in the same spirit as the rest of the project:
   offer a door the link does not open and one that stopped at the current
   folder would strand a visitor two levels down.
 
+  **A folder's address with `?zip` is the folder as one file** (#683), in
+  `browse` and so behind `readable`: no route of its own, which is what makes
+  a subtree link download what it can read and nothing else. `archive/zip`,
+  stored and streamed, walked a page of children at a time with one blob open
+  -- so no `Content-Length` and no resume. **A file that fails after the
+  first byte aborts the connection** (`http.ErrAbortHandler`) rather than
+  closing the archive: a zip that opens and is short of a photograph is the
+  failure nobody notices. The link carries `download`, so a browser does not
+  navigate to an answer that may break.
+
   **A token is a pure function of the credentials, and that is deliberate.**
   Anything holding the username and the password can compute the same key and
   mint the same link, `stratus-app` included -- which is how the app gets a URL
