@@ -303,7 +303,7 @@ func TestImporterKeepsGoingAndStopsWithItsContext(t *testing.T) {
 	deps := Deps{Storage: blobs, Database: meta, Files: service,
 		Incoming: incoming.New(from, "edu", service)}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	done := make(chan struct{})
@@ -312,15 +312,28 @@ func TestImporterKeepsGoingAndStopsWithItsContext(t *testing.T) {
 		close(done)
 	}()
 
+	// Waited for rather than given a deadline: a file moves once two passes
+	// agree about its size, and how long two passes take is the machine's
+	// business. A deadline of 200 ms was not enough under -race in CI (#704).
+	arrived := time.Now().Add(5 * time.Second)
+	for {
+		_, err := service.Stat(context.Background(), "edu", "notes.txt")
+		if err == nil {
+			break
+		}
+		if time.Now().After(arrived) {
+			t.Fatalf("the file dropped in was not imported: %v", err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	cancel()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the importer did not stop with its context")
 	}
 
-	if _, err := service.Stat(context.Background(), "edu", "notes.txt"); err != nil {
-		t.Errorf("the file dropped in was not imported: %v", err)
-	}
 	if imports(deps) == nil {
 		t.Error("a configured folder is not reported to the status page")
 	}
