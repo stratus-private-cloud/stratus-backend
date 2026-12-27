@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -316,11 +315,14 @@ func propfindExtras(w http.ResponseWriter, r *http.Request, next http.Handler, w
 		return
 	}
 
-	rec := httptest.NewRecorder()
+	rec := &held{to: w, limit: heldLimit}
 	next.ServeHTTP(rec, r)
+	if rec.passed {
+		return
+	}
 	var ms syncMultistatus
-	if rec.Code != http.StatusMultiStatus || xml.Unmarshal(rec.Body.Bytes(), &ms) != nil {
-		copyRecorded(w, rec)
+	if rec.status() != http.StatusMultiStatus || xml.Unmarshal(rec.body.Bytes(), &ms) != nil {
+		rec.pass()
 		return
 	}
 	for i := range ms.Responses {
@@ -406,12 +408,68 @@ func spliceProps(resp *syncResponse, values map[xml.Name]string) {
 	resp.Propstats = propstats
 }
 
-func copyRecorded(w http.ResponseWriter, rec *httptest.ResponseRecorder) {
-	for k, v := range rec.Header() {
-		w.Header()[k] = v
+// heldLimit is how much of the library's answer is kept to be rewritten. A
+// response is a few hundred bytes per object, so this is a calendar of tens
+// of thousands of them.
+const heldLimit = 16 << 20
+
+// held keeps a response in memory so that it can be changed before it is
+// sent, up to limit. One that outgrows it is passed through as the library
+// wrote it: an answer without the extra properties, which a client asks for
+// again, rather than a buffer that grows with whatever a collection holds.
+// It was httptest's recorder, a test package in the binary with no bound
+// (#676).
+type held struct {
+	to     http.ResponseWriter
+	limit  int
+	header http.Header
+	code   int
+	body   bytes.Buffer
+	passed bool
+}
+
+func (h *held) Header() http.Header {
+	if h.header == nil {
+		h.header = make(http.Header)
 	}
-	w.WriteHeader(rec.Code)
-	_, _ = w.Write(rec.Body.Bytes())
+	return h.header
+}
+
+func (h *held) WriteHeader(code int) {
+	if h.code == 0 {
+		h.code = code
+	}
+}
+
+func (h *held) Write(p []byte) (int, error) {
+	if !h.passed && h.body.Len()+len(p) > h.limit {
+		h.pass()
+	}
+	if h.passed {
+		return h.to.Write(p)
+	}
+	return h.body.Write(p)
+}
+
+func (h *held) status() int {
+	if h.code == 0 {
+		return http.StatusOK
+	}
+	return h.code
+}
+
+// pass sends what was kept as it is, and everything written after it.
+func (h *held) pass() {
+	if h.passed {
+		return
+	}
+	h.passed = true
+	for k, v := range h.header {
+		h.to.Header()[k] = v
+	}
+	h.to.WriteHeader(h.status())
+	_, _ = h.to.Write(h.body.Bytes())
+	h.body.Reset()
 }
 
 // preconditionError is a refusal carrying the element that says why, written
