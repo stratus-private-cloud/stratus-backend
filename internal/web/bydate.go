@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 	"github.com/stratus-private-cloud/stratus-backend/internal/media"
 	"github.com/stratus-private-cloud/stratus-backend/internal/media/thumb"
 	"github.com/stratus-private-cloud/stratus-backend/internal/places"
@@ -499,11 +500,19 @@ func monthPath(m db.Month) string {
 	return timeline.Node{Year: m.Year, Month: m.Month}.Path()
 }
 
-// thumbURL is a picture of f at px on the ladder. The ETag is in it so the URL
-// changes exactly when the picture does, which is what lets /thumb/ be cached
-// for a year.
+// thumbURL is a picture of f at px on the ladder. Its version is in it so the
+// URL changes exactly when the picture does, which is what lets /thumb/ be
+// cached for a year.
 func thumbURL(f db.File, px int) string {
-	return link(thumbPrefix, f.Path) + "?size=" + strconv.Itoa(px) + "&v=" + url.QueryEscape(f.ETag)
+	return link(thumbPrefix, f.Path) + "?size=" + strconv.Itoa(px) + "&v=" + thumbVersion(files.DerivedGeneration, f)
+}
+
+// thumbVersion is what a picture of f made by this generation of the generator
+// is told apart by. The ETag alone was not it: a raised generation remakes
+// every picture of a file that has not changed, and a browser kept the old one
+// for the year it had been promised (#680).
+func thumbVersion(generation int, f db.File) string {
+	return strconv.Itoa(generation) + "-" + url.QueryEscape(f.ETag)
 }
 
 func monthName(m db.Month) string {
