@@ -1,0 +1,3 @@
+-- Nothing to do here: 0019 rewrites the triggers that keep SQLite's FTS5
+-- indexes in step (#665), and this engine indexes a generated column instead.
+-- The file exists because the three drivers count their migrations together.

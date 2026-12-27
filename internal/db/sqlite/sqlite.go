@@ -414,8 +414,12 @@ func (r *repo) PutMedia(ctx context.Context, m db.Media) error {
 		lat, lon = m.GPS.Latitude, m.GPS.Longitude
 	}
 
-	const query = `INSERT INTO media (` + mediaWriteColumns + `)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	// sort_at is the gallery's ordering, from both tables: the camera's date,
+	// or the file's arrival. Asked of files inside VALUES, which all three
+	// dialects take, so the row is written once (#665).
+	const query = `INSERT INTO media (` + mediaWriteColumns + `, sort_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+			COALESCE(?, (SELECT mtime FROM files WHERE id = ?)))
 		ON CONFLICT (file_id) DO UPDATE SET
 			kind = excluded.kind, indexed_at = excluded.indexed_at, version = excluded.version,
 			etag = excluded.etag, error = excluded.error, retry_at = excluded.retry_at,
@@ -432,7 +436,8 @@ func (r *repo) PutMedia(ctx context.Context, m db.Media) error {
 			search_title = excluded.search_title, search_artist = excluded.search_artist,
 			search_album = excluded.search_album,
 			search_album_artist = excluded.search_album_artist,
-			search_photo = excluded.search_photo`
+			search_photo = excluded.search_photo,
+			sort_at = excluded.sort_at`
 
 	_, err = r.q.ExecContext(ctx, query,
 		m.FileID, string(m.Kind), times.Arg(m.IndexedAt), m.Version, m.ETag, m.Error, retryAt, takenAt,
@@ -440,19 +445,12 @@ func (r *repo) PutMedia(ctx context.Context, m db.Media) error {
 		m.DurationMS, m.Codec, m.Bitrate, m.SampleRate, m.Channels, m.BitDepth, m.CodecProfile, m.Level, m.FrameRate, m.AudioCodec, m.ColorPrimaries, m.ColorTransfer, m.ColorSpace, m.DoViProfile, m.Artist, m.Album, m.Title,
 		m.TrackNo, m.DiscNo, m.Year, m.Genre,
 		m.AlbumArtist, m.MBReleaseGroup, m.MBRelease, folded.Title, folded.Artist, folded.Album, folded.AlbumArtist, folded.Photo,
+		takenAt, m.FileID,
 	)
 	if err != nil {
 		return fmt.Errorf("put media for file %d: %w", m.FileID, mapErr(err))
 	}
 
-	// The gallery's ordering, from both tables. A second statement rather than
-	// an expression in the upsert, which could not see the files row in all
-	// three dialects the same way. See sort_at in the schema.
-	const sortAt = `UPDATE media SET sort_at = COALESCE(taken_at, (SELECT mtime FROM files WHERE files.id = media.file_id))
-		WHERE file_id = ?`
-	if _, err = r.q.ExecContext(ctx, sortAt, m.FileID); err != nil {
-		return fmt.Errorf("sort media for file %d: %w", m.FileID, mapErr(err))
-	}
 	return nil
 }
 

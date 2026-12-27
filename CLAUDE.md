@@ -1577,6 +1577,16 @@ it:
   going away. With triggers the cost stays inside the statement: that same move
   over a hundred thousand rows went from 4.5 to 5.4 seconds.
 
+  **The update triggers fire only when a word changed** (#665, migration
+  0019): they name their columns and compare old with new, where they used to
+  re-index a row on any `UPDATE` at all -- a thumbnail verdict, a retry time,
+  the same tags read again. `PutMedia` also wrote its row twice, the second
+  time for `sort_at`, which is in the upsert now in all three engines, asked
+  of `files` inside `VALUES`. Two thousand verdicts went from 1.05 s to
+  0.1 s, and two thousand `PutMedia` that change nothing from 2.6 s to 1.2 s.
+  The other two engines carry an empty 0019, since the drivers count their
+  migrations together.
+
   **The join is a `CROSS JOIN`, and that is not style.** Written as a plain
   join, the planner drives from `files` in path order and probes the index per
   row: 3.9 seconds for a term that matches nothing. Pinned the other way round
