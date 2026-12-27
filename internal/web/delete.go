@@ -79,27 +79,8 @@ func (h *handler) remove(w http.ResponseWriter, r *http.Request, user string) {
 const selectedPrefix = "/delete-selected/"
 
 func (h *handler) removeSelected(w http.ResponseWriter, r *http.Request, user string) {
-	dir, err := toPath(r.PathValue("path"))
-	if err != nil {
-		h.fail(w, r, user, err)
-		return
-	}
-	if err = r.ParseForm(); err != nil {
-		h.badRequest(w, user, "That is not a selection.")
-		return
-	}
-	names := r.PostForm["name"]
-	targets := make([]string, 0, len(names))
-	for _, name := range names {
-		target, perr := toPath(path.Join(dir, name))
-		if perr != nil || name == "" || strings.Contains(name, "/") || db.ParentOf(target) != dir {
-			h.badRequest(w, user, "That is not a selection in this folder.")
-			return
-		}
-		targets = append(targets, target)
-	}
-	if len(targets) == 0 {
-		redirectLocal(w, r, href(dir))
+	dir, names, targets, ok := h.selection(w, r, user)
+	if !ok {
 		return
 	}
 
@@ -114,10 +95,40 @@ func (h *handler) removeSelected(w http.ResponseWriter, r *http.Request, user st
 	for _, target := range targets {
 		// Already gone is what was asked for: a second tab, or the button
 		// pressed twice.
-		if err = h.files.Remove(r.Context(), user, target); err != nil && !errors.Is(err, db.ErrNotFound) {
+		if err := h.files.Remove(r.Context(), user, target); err != nil && !errors.Is(err, db.ErrNotFound) {
 			h.fail(w, r, user, err)
 			return
 		}
 	}
 	redirectLocal(w, r, href(dir))
+}
+
+// selection is the rows ticked in a folder, as the two forms that take them
+// read it: the folder, the names and the path of each. Not ok is answered
+// already, and that includes nothing ticked, which goes back to the folder.
+func (h *handler) selection(w http.ResponseWriter, r *http.Request, user string) (string, []string, []string, bool) {
+	dir, err := toPath(r.PathValue("path"))
+	if err != nil {
+		h.fail(w, r, user, err)
+		return "", nil, nil, false
+	}
+	if err = r.ParseForm(); err != nil {
+		h.badRequest(w, user, "That is not a selection.")
+		return "", nil, nil, false
+	}
+	names := r.PostForm["name"]
+	targets := make([]string, 0, len(names))
+	for _, name := range names {
+		target, perr := toPath(path.Join(dir, name))
+		if perr != nil || name == "" || strings.Contains(name, "/") || db.ParentOf(target) != dir {
+			h.badRequest(w, user, "That is not a selection in this folder.")
+			return "", nil, nil, false
+		}
+		targets = append(targets, target)
+	}
+	if len(targets) == 0 {
+		redirectLocal(w, r, href(dir))
+		return "", nil, nil, false
+	}
+	return dir, names, targets, true
 }

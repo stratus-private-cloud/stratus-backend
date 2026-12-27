@@ -1,0 +1,22 @@
+{{define "content" -}}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <h1 class="h4">Move {{len .Names}} item{{if gt (len .Names) 1}}s{{end}}</h1>
+    <div class="card card-body">
+      {{if .Error}}<div class="alert alert-danger py-2" role="alert">{{.Error}}</div>{{end}}
+      <ul class="small text-break">
+        {{range .Names}}<li><code>{{.}}</code></li>{{end}}
+      </ul>
+      <form method="post" action="{{.Action}}">
+        {{range .Names}}<input type="hidden" name="name" value="{{.}}">{{end}}
+        <label class="form-label" for="to">To the folder</label>
+        <input class="form-control mb-3" id="to" name="to" value="{{.To}}" autocomplete="off" autofocus>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary" type="submit">Move</button>
+          <a class="btn btn-outline-secondary" href="{{.Back}}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{{- end}}

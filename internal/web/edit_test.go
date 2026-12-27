@@ -189,6 +189,36 @@ func TestWhenTheTreeWillNotAnswer(t *testing.T) {
 		}
 	})
 
+	t.Run("a move the database refuses", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta := backends(t)
+		s := files.New(blobs, meta)
+		write(t, s, "notes.txt", "hello")
+		mkdir(t, s, "sorted")
+
+		form := url.Values{"name": {"notes.txt"}, "to": {"sorted"}}
+		for _, method := range []string{"FileByPath", "MoveFile"} {
+			h := handlerOver(t, files.New(blobs, dbtest.FailOn(t, meta, method)), blobs, meta)
+			if got := post(t, h, "/move-selected/", form, signIn(t, h)).Code; got != http.StatusInternalServerError {
+				t.Errorf("moving with %s failing = %d, want 500", method, got)
+			}
+		}
+	})
+
+	t.Run("a trash the database will not empty", func(t *testing.T) {
+		t.Parallel()
+		blobs, meta := backends(t)
+
+		h := handlerOver(t, files.New(blobs, dbtest.FailOn(t, meta, "TrashTotals")), blobs, meta)
+		if got := get(t, h, "/empty-trash", signIn(t, h)).Code; got != http.StatusInternalServerError {
+			t.Errorf("asking = %d, want 500", got)
+		}
+		h = handlerOver(t, files.New(blobs, dbtest.FailOn(t, meta, "TrashBatches")), blobs, meta)
+		if got := post(t, h, "/empty-trash", url.Values{}, signIn(t, h)).Code; got != http.StatusInternalServerError {
+			t.Errorf("emptying = %d, want 500", got)
+		}
+	})
+
 	t.Run("a selection the database refuses", func(t *testing.T) {
 		t.Parallel()
 		blobs, meta := backends(t)
@@ -657,6 +687,14 @@ func TestTheTrashShowsWhatNobodyCanAccountFor(t *testing.T) {
 
 	page := get(t, h, "/trash/", cookie).Body.String()
 	has(t, page, "Unaccounted for", "found by the sweep", "1 object")
+	has(t, page, `href="/empty-trash"`)
+	t.Cleanup(func() {
+		// Emptying takes what nobody can account for with it.
+		post(t, h, "/empty-trash", url.Values{}, cookie)
+		if left := get(t, h, "/trash/", cookie).Body.String(); strings.Contains(left, "Unaccounted for") {
+			t.Error("the trash was emptied and the unaccounted blob is still listed")
+		}
+	})
 	// It offers no way back, because there is nowhere to put it.
 	if restoreForm.MatchString(page) {
 		t.Errorf("the page offers to restore a blob with no path:\n%s", page)
@@ -751,5 +789,110 @@ func TestDeleteSelectedRefuses(t *testing.T) {
 	}
 	if rec := post(t, h, "/delete-selected/a%01b", url.Values{"name": {"x"}}, cookie); rec.Code != http.StatusBadRequest {
 		t.Errorf("a folder that cannot be = %d, want 400", rec.Code)
+	}
+}
+
+func TestMoveSelected(t *testing.T) {
+	t.Parallel()
+	h, s := browser(t)
+	mkdir(t, s, "album")
+	mkdir(t, s, "album/sub")
+	mkdir(t, s, "sorted")
+	write(t, s, "album/a.jpg", "a")
+	write(t, s, "album/b.jpg", "b")
+	write(t, s, "sorted/b.jpg", "already here")
+	write(t, s, "notes.txt", "n")
+	cookie := signIn(t, h)
+
+	has(t, get(t, h, "/files/album/", cookie).Body.String(), `formaction="/move-selected/album"`)
+
+	picked := url.Values{"name": {"a.jpg", "b.jpg", "sub", "gone.jpg"}}
+	asked := post(t, h, "/move-selected/album", picked, cookie)
+	if asked.Code != http.StatusOK {
+		t.Fatalf("asking = %d, want 200", asked.Code)
+	}
+	has(t, asked.Body.String(), "Move 4 items", `name="to" value="/album"`, `name="name" value="sub"`)
+	if _, err := s.Stat(t.Context(), username, "album/a.jpg"); err != nil {
+		t.Fatalf("asking moved a file: %v", err)
+	}
+
+	for _, to := range []string{"/nowhere", "notes.txt", "a\x01b"} {
+		picked.Set("to", to)
+		rec := post(t, h, "/move-selected/album", picked, cookie)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("to %q = %d, want 422", to, rec.Code)
+		}
+		has(t, rec.Body.String(), "There is no folder by that name.")
+	}
+	picked.Set("to", "/album/")
+	if rec := post(t, h, "/move-selected/album", picked, cookie); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/files/album" {
+		t.Errorf("to where it is = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	// A taken name and a folder into itself stay, and the rest goes.
+	picked.Set("to", "album/sub")
+	rec := post(t, h, "/move-selected/album", url.Values{"name": {"sub"}, "to": {"album/sub"}}, cookie)
+	if rec.Code != http.StatusConflict {
+		t.Errorf("a folder into itself = %d, want 409", rec.Code)
+	}
+	picked.Set("to", "sorted")
+	rec = post(t, h, "/move-selected/album", picked, cookie)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("a taken name = %d, want 409", rec.Code)
+	}
+	has(t, rec.Body.String(), "Move 1 item<", "Not moved", `name="name" value="b.jpg"`)
+	for _, p := range []string{"sorted/a.jpg", "sorted/sub", "album/b.jpg"} {
+		if _, err := s.Stat(t.Context(), username, p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	if body := get(t, h, "/files/sorted/b.jpg", cookie).Body.String(); body != "already here" {
+		t.Errorf("a move went over a file: %q", body)
+	}
+
+	rec = post(t, h, "/move-selected/sorted", url.Values{"name": {"a.jpg"}, "to": {"/"}}, cookie)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/files/" {
+		t.Fatalf("to the top = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if _, err := s.Stat(t.Context(), username, "a.jpg"); err != nil {
+		t.Errorf("a.jpg did not reach the top: %v", err)
+	}
+
+	if got := post(t, h, "/move-selected/album", url.Values{"name": {"../notes.txt"}, "to": {"sorted"}}, cookie).Code; got != http.StatusBadRequest {
+		t.Errorf("a name outside the folder = %d, want 400", got)
+	}
+}
+
+func TestEmptyTheTrash(t *testing.T) {
+	t.Parallel()
+	h, s := browser(t)
+	write(t, s, "a.txt", "aaaa")
+	write(t, s, "b.txt", "bb")
+	write(t, s, "keep.txt", "k")
+	cookie := signIn(t, h)
+	for _, p := range []string{"a.txt", "b.txt"} {
+		if err := s.Remove(t.Context(), username, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	has(t, get(t, h, "/trash/", cookie).Body.String(), `href="/empty-trash"`)
+	asked := get(t, h, "/empty-trash", cookie)
+	if asked.Code != http.StatusOK {
+		t.Fatalf("asking = %d", asked.Code)
+	}
+	has(t, asked.Body.String(), "Empty the trash", "6 B", "cannot be")
+
+	rec := post(t, h, "/empty-trash", url.Values{}, cookie)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/trash/" {
+		t.Fatalf("emptying = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	page := get(t, h, "/trash/", cookie).Body.String()
+	has(t, page, "Nothing has been deleted.")
+	if strings.Contains(page, "empty-trash") {
+		t.Error("an empty trash still offers to be emptied")
+	}
+	if _, err := s.Stat(t.Context(), username, "keep.txt"); err != nil {
+		t.Errorf("a file that was never deleted went: %v", err)
 	}
 }

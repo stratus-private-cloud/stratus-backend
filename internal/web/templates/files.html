@@ -42,6 +42,7 @@
 {{if .Select}}
 <div class="d-flex align-items-baseline gap-2 small mb-2">
   <form id="selection" method="post" action="{{.Select}}">
+    <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{.MoveTo}}">Move selected</button>
     <button class="btn btn-sm btn-outline-danger" type="submit">Delete selected</button>
   </form>
 </div>
