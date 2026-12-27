@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 )
@@ -235,11 +236,15 @@ func (h *handler) search2(w http.ResponseWriter, r *http.Request, username strin
 // An absent query is not an error and not a mistake: the specification requires
 // a server to answer an empty one with everything, because that is how a client
 // downloads a library it wants to browse with no network.
+//
+// Some clients put the query in quotation marks, and send `""` for that empty
+// one. The marks are the client's wrapping and not part of what is looked for,
+// so the pair around a query is taken off before the store sees it (#686).
 func (h *handler) searchFor(r *http.Request, username string) (db.SearchResult, *apiError) {
 	q := r.URL.Query()
 
 	f := db.SearchFilter{
-		Text: q.Get("query"),
+		Text: unquoted(q.Get("query")),
 		Artists: db.Page{
 			Limit:  sizeParam(q, "artistCount", searchPageSize),
 			Offset: intParam(q, "artistOffset", 0),
@@ -259,6 +264,15 @@ func (h *handler) searchFor(r *http.Request, username string) (db.SearchResult, 
 		return db.SearchResult{}, ptr(h.internal(r, "search", err))
 	}
 	return found, nil
+}
+
+// unquoted is text without the one pair of quotation marks around it.
+func unquoted(text string) string {
+	text = strings.TrimSpace(text)
+	if len(text) >= 2 && text[0] == '"' && text[len(text)-1] == '"' {
+		return text[1 : len(text)-1]
+	}
+	return text
 }
 
 func (h *handler) genres(w http.ResponseWriter, r *http.Request, username string) {

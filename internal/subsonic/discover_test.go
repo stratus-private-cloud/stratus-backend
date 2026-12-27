@@ -175,6 +175,28 @@ func TestSearch3IsCaseInsensitive(t *testing.T) {
 	}
 }
 
+// A client that wraps its query in quotation marks means what is inside them,
+// and `""` is its way of asking for everything (#686).
+func TestSearch3TakesAQuotedQuery(t *testing.T) {
+	t.Parallel()
+	l := newLibrary(t)
+	l.add(t, "music/1.flac", dated("Boards of Canada", "Geogaddi", 2002, "Electronic"))
+	l.add(t, "music/2.flac", dated("Autechre", "Tri Repetae", 1995, "Electronic"))
+
+	for term, want := range map[string][]string{
+		`""`:          {"Autechre", "Boards of Canada"},
+		`"aute"`:      {"Autechre"},
+		`"of canada"`: {"Boards of Canada"},
+		`"`:           {},
+	} {
+		env := response(t, get(t, l, "search3", query("f", "json", "query", term)))
+		found, _ := env["searchResult3"].(map[string]any)
+		if got := names(t, found["artist"], "name"); !same(got, want) {
+			t.Errorf("search for %s found %v, want %v", term, got, want)
+		}
+	}
+}
+
 // TestGetGenresIsXMLText is the tag trap of this PR. Everywhere else in the API
 // a name is an attribute; the genre is the element's own text, and writing it as
 // an attribute produces valid XML that no client reads.
