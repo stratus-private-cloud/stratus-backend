@@ -52,6 +52,15 @@ linters:
         # enforcing a shape nobody meant. It is exempt from all three because
         # Nextcloud runs on all three, and which one somebody's instance is on
         # is not ours to choose.
+        # A test package in the shipped binary: internal/dav kept a response
+        # in httptest's recorder, which has no bound (#676).
+        no-test-packages:
+          list-mode: lax
+          files:
+            - "!$test"
+          deny:
+            - pkg: net/http/httptest
+              desc: httptest is for tests; internal/dav has a bounded recorder of its own
         db-driver:
           list-mode: lax
           files:
