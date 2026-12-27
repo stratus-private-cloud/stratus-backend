@@ -1478,6 +1478,18 @@ Its collation default is accent- and case-insensitive, which would have made
 `utf8mb4_0900_bin`. That is the same class of silent collapse as #16, one layer
 down.
 
+**The suite has an axis for names an engine reads as something else** (#672).
+Three hand-written adapters mean the suite is the only thing that makes one
+fix reach all of them, and its trees were `inbox`, `album`, `Album`: a move
+that lost what was under an accent, a sibling in another case that went along
+on SQLite and a cover never found under `Música/Édith Piaf/` all passed it.
+`dbtest.RunHostileNames` takes one tree -- an accent, another case, `%`, `_`,
+a backslash -- through subtree size, scoped find, `FilesNamed`, move, trash
+and restore, beside the folder a wrong comparison would take for it. What it
+found was that last one: `FilesNamed` lowered the whole path in Go and
+compared it with SQL's `LOWER`, which on SQLite is ASCII only, so it compares
+the name alone now, from `sqlutil.NameStart`.
+
 Hard rule: no driver-specific SQL or types leak outside the driver package.
 
 **Searching is the one thing this port does not specify, and that is the

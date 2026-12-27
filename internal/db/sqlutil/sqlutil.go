@@ -289,3 +289,15 @@ func LimitPool(sqlDB *sql.DB, maxLifetime time.Duration) {
 	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 	sqlDB.SetConnMaxLifetime(maxLifetime)
 }
+
+// NameStart is where a name begins in the path of something directly in dir,
+// counted the way SUBSTR counts: in characters, from one. FilesNamed compares
+// from there, because lowering a whole path in Go and in SQL is two different
+// functions -- SQLite's LOWER leaves `É` alone and Go's does not, so nothing
+// was ever found under a folder with a capital accent in its name (#672).
+func NameStart(dir string) int {
+	if dir == "" {
+		return 1
+	}
+	return utf8.RuneCountInString(dir) + 2
+}
