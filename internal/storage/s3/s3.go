@@ -327,6 +327,31 @@ func (s *Store) Stat(ctx context.Context, key string) (storage.ObjectInfo, error
 	return objectInfo(key, oi), nil
 }
 
+// Copy implements storage.Storage with CopyObject, which S3 does itself. One
+// request takes an object of up to 5 GiB; a larger one would be a multipart
+// copy, and comes through here instead, as does whatever else a store that
+// is not quite S3 refuses.
+func (s *Store) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, error) {
+	for _, key := range []string{from, to} {
+		if err := storage.ValidateKey(key); err != nil {
+			return storage.ObjectInfo{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	_, err := s.client.CopyObject(ctx,
+		minio.CopyDestOptions{Bucket: s.bucket, Object: to},
+		minio.CopySrcOptions{Bucket: s.bucket, Object: from})
+	switch {
+	case err == nil:
+		return s.Stat(ctx, to)
+	case isNotFound(err), isUnavailable(err), ctx.Err() != nil:
+		return storage.ObjectInfo{}, mapErr(from, err)
+	}
+	return storage.CopyThrough(ctx, s, from, to)
+}
+
 // Delete implements storage.Storage.
 func (s *Store) Delete(ctx context.Context, key string) error {
 	if err := storage.ValidateKey(key); err != nil {

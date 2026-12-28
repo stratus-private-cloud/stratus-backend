@@ -3,6 +3,7 @@ package files_test
 import (
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -142,8 +143,8 @@ func TestCopyThatFailsHalfwayLeavesNothing(t *testing.T) {
 	tree(t, s)
 	before := blobCount(t, blobs)
 
-	// The same tree, through a store whose writes fail.
-	broken := files.New(storagetest.FailOn(t, blobs, "Put"), meta)
+	// The same tree, through a store whose copies fail.
+	broken := files.New(storagetest.FailOn(t, blobs, "Copy"), meta)
 	if _, cerr := broken.Copy(t.Context(), owner, "album", "backup", true); !errors.Is(cerr, storagetest.ErrInjected) {
 		t.Fatalf("Copy = %v, want the injected failure", cerr)
 	}
@@ -356,5 +357,87 @@ func TestCopyOneFile(t *testing.T) {
 	}
 	if !strings.HasPrefix(f.MIMEType, "text/plain") {
 		t.Errorf("the copy is %q", f.MIMEType)
+	}
+}
+
+// readsCounted is a store that counts who reads it.
+type readsCounted struct {
+	*disk.Store
+	gets int
+}
+
+func (r *readsCounted) Get(ctx context.Context, key string, rng storage.Range) (io.ReadCloser, storage.ObjectInfo, error) {
+	r.gets++
+	return r.Store.Get(ctx, key, rng)
+}
+
+// TestACopyIsMadeByTheStore is #670: the bytes of a copy used to be
+// read out of the store, hashed again and written back.
+func TestACopyIsMadeByTheStore(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	onDisk, err := disk.New(filepath.Join(dir, "blobs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = onDisk.Close() })
+	meta, err := sqlite.New(t.Context(), filepath.Join(dir, "stratus.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = meta.Close() })
+	if merr := meta.Migrate(t.Context()); merr != nil {
+		t.Fatal(merr)
+	}
+	blobs := &readsCounted{Store: onDisk}
+	s := files.New(blobs, meta)
+	tree(t, s)
+	source, err := s.Stat(t.Context(), owner, "album/one.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = s.Copy(t.Context(), owner, "album", "backup", true); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	if blobs.gets != 0 {
+		t.Errorf("a copy read %d objects through the server", blobs.gets)
+	}
+	copied, err := s.Stat(t.Context(), owner, "backup/one.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.ETag != source.ETag || copied.Size != source.Size || copied.MIMEType != source.MIMEType || copied.BlobKey == source.BlobKey {
+		t.Errorf("the copy's row = %+v, want the source's validator, size and type under a key of its own (%+v)", copied, source)
+	}
+	if err = s.Remove(t.Context(), owner, "album"); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, s, "backup/raw/two.dng"); got != "two" {
+		t.Errorf("the copy after its source was deleted = %q", got)
+	}
+}
+
+// TestACopyOfARowWithNoValidatorIsRead is the one copy still read here: an
+// adopted row (#24) has no ETag to hand on, and gets one by being hashed.
+func TestACopyOfARowWithNoValidatorIsRead(t *testing.T) {
+	t.Parallel()
+	s, blobs := service(t)
+	if _, err := blobs.Put(t.Context(), "urn:oid:7", strings.NewReader("sevenby"), 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Adopt(t.Context(), owner, []db.File{adopted("inner.jpg", "urn:oid:7", 7)}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Copy(t.Context(), owner, "inner.jpg", "copy.jpg", false); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	copied, err := s.Stat(t.Context(), owner, "copy.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.ETag == "" || read(t, s, "copy.jpg") != "sevenby" {
+		t.Errorf("the copy = %+v, want the bytes and a validator of its own", copied)
 	}
 }

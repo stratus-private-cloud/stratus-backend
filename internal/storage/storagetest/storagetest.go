@@ -49,6 +49,7 @@ func Run(t *testing.T, newStore func(t *testing.T) storage.Storage) {
 		{"objects above the multipart threshold round trip", multipartObject},
 		{"missing objects report ErrNotFound", missingObject},
 		{"delete is idempotent", deleteIdempotent},
+		{"a copy is the same bytes and outlives its source", copyInStore},
 		{"free space is a number or Unlimited", freeSpace},
 		{"ranges", ranges},
 		{"invalid ranges are rejected", invalidRanges},
@@ -75,6 +76,46 @@ func Run(t *testing.T, newStore func(t *testing.T) storage.Storage) {
 			t.Parallel()
 			tc.fn(t, newStore(t))
 		})
+	}
+}
+
+// copyInStore is Copy: what it made is an object of its own, there after
+// the source has gone, and it replaces what held the key as a Put does
+// (#670). CopyThrough is held to the same.
+func copyInStore(t *testing.T, s storage.Storage) {
+	through := func(ctx context.Context, from, to string) (storage.ObjectInfo, error) {
+		return storage.CopyThrough(ctx, s, from, to)
+	}
+	for name, cp := range map[string]func(context.Context, string, string) (storage.ObjectInfo, error){
+		"Copy": s.Copy, "CopyThrough": through,
+	} {
+		from, to := "image/2024/06/01/"+name+".jpg", "image/2024/06/02/"+name+".jpg"
+		body := []byte("the bytes of a photograph")
+		put(t, s, from, body)
+		put(t, s, to, []byte("what had the key before"))
+
+		info, err := cp(t.Context(), from, to)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if info.Key != to || info.Size != int64(len(body)) {
+			t.Errorf("%s = %+v, want %q of %d bytes", name, info, to, len(body))
+		}
+		if err := s.Delete(t.Context(), from); err != nil {
+			t.Fatalf("Delete: %v", err)
+		}
+		if got := get(t, s, to, storage.All()); !bytes.Equal(got, body) {
+			t.Errorf("%s: the copy after its source went = %q, want %q", name, got, body)
+		}
+		if _, err := cp(t.Context(), from, "image/2024/06/03/"+name+".jpg"); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("%s of what is not there = %v, want ErrNotFound", name, err)
+		}
+		if _, err := cp(t.Context(), "../outside", to); !errors.Is(err, storage.ErrInvalidKey) {
+			t.Errorf("%s of an invalid key = %v, want ErrInvalidKey", name, err)
+		}
+		if _, err := cp(t.Context(), to, "../outside"); !errors.Is(err, storage.ErrInvalidKey) {
+			t.Errorf("%s to an invalid key = %v, want ErrInvalidKey", name, err)
+		}
 	}
 }
 
@@ -604,6 +645,9 @@ func cancelledContext(t *testing.T, s storage.Storage) {
 	}
 	if _, err := s.Stat(ctx, "key"); !errors.Is(err, context.Canceled) {
 		t.Errorf("Stat = %v, want context.Canceled", err)
+	}
+	if _, err := s.Copy(ctx, "key", "other"); !errors.Is(err, context.Canceled) {
+		t.Errorf("Copy = %v, want context.Canceled", err)
 	}
 	if err := s.Delete(ctx, "key"); !errors.Is(err, context.Canceled) {
 		t.Errorf("Delete = %v, want context.Canceled", err)

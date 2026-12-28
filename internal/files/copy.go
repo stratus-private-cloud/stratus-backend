@@ -180,8 +180,35 @@ func (s *Service) writeCopies(ctx context.Context, owner string, plan []copyStep
 	return rows, nil
 }
 
-// copyOne reads one file and writes its bytes under a key of their own.
+// copyOne has the store copy one file's blob to a key of its own (#670): the
+// bytes used to be read out, hashed again and written back, which on S3 is
+// a download and an upload of every one. What a row says of its bytes is
+// true of a copy of them, so the validator, the size and the type are the
+// source's.
 func (s *Service) copyOne(ctx context.Context, owner string, step copyStep) (db.File, error) {
+	if step.source.ETag == "" {
+		return s.copyRead(ctx, owner, step)
+	}
+	if err := db.ValidatePath(step.path); err != nil {
+		return db.File{}, err
+	}
+	// Filed by the name alone: reading the first bytes to do better would be
+	// the read this is here to save.
+	key := newBlobKey(step.path, "", s.now())
+	info, err := s.blobs.Copy(ctx, step.source.BlobKey, key)
+	if err != nil {
+		return db.File{}, fmt.Errorf("copy %q: %w", step.source.Path, err)
+	}
+	return db.File{
+		OwnerID: owner, Path: step.path, BlobKey: key, Size: info.Size,
+		// Now, and not the store's date: a link carries the source's.
+		MTime: s.now(), ETag: step.source.ETag, MIMEType: step.source.MIMEType,
+	}, nil
+}
+
+// copyRead is the copy of a row with no validator -- an adopted one (#24) --
+// which gets one by being read.
+func (s *Service) copyRead(ctx context.Context, owner string, step copyStep) (db.File, error) {
 	body, err := s.OpenFile(ctx, step.source)
 	if err != nil {
 		return db.File{}, err
