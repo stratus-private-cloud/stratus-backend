@@ -285,8 +285,15 @@ func (s *Store) List(ctx context.Context, prefix string) iter.Seq2[storage.Objec
 		// never returned to the caller.
 		errStop := errors.New("stop")
 
-		err := fs.WalkDir(s.root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		start, ok := s.listFrom(prefix)
+		if !ok {
+			return
+		}
+		err := fs.WalkDir(s.root.FS(), start, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
+				if p == start && errors.Is(err, fs.ErrNotExist) {
+					return fs.SkipAll // raced with a delete
+				}
 				return err
 			}
 			if cerr := ctx.Err(); cerr != nil {
@@ -329,6 +336,37 @@ func (s *Store) List(ctx context.Context, prefix string) iter.Seq2[storage.Objec
 			yield(storage.ObjectInfo{}, fmt.Errorf("list %q: %w", prefix, err))
 		}
 	}
+}
+
+// listFrom is the deepest directory a prefix names, which is where its
+// listing starts: from the root, every directory on the way down is read
+// whole, and the one a day's blobs share holds thousands (#663). False when
+// nothing can match -- it is not there, is not a directory all the way down,
+// or is one of the reserved two.
+func (s *Store) listFrom(prefix string) (string, bool) {
+	i := strings.LastIndexByte(prefix, '/')
+	if i < 0 {
+		return ".", true
+	}
+	start := prefix[:i]
+	if !fs.ValidPath(start) {
+		return "", false
+	}
+	// Each step is looked at without following it, as the walk from the root
+	// did, so a symlink is still not a second name for what is behind it.
+	for j := 0; j <= len(start); j++ {
+		if j < len(start) && start[j] != '/' {
+			continue
+		}
+		dir := start[:j]
+		if dir == tmpDir || dir == uploadDir {
+			return "", false
+		}
+		if fi, err := s.root.Lstat(dir); err != nil || !fi.IsDir() {
+			return "", false
+		}
+	}
+	return start, true
 }
 
 // mapErr turns "the path is not there" into the port's sentinel and leaves

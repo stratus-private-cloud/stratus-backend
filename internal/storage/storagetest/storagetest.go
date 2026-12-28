@@ -567,6 +567,13 @@ func listPrefix(t *testing.T, s storage.Storage) {
 		{"a/", []string{"a/b", "a/bc", "a/c/d"}},
 		{"a", []string{"a/b", "a/bc", "a/c/d", "ab"}},
 		{"b/", []string{"b/x"}},
+		{"a/c/", []string{"a/c/d"}},
+		{"a/c/d", []string{"a/c/d"}},
+		// An object is not a directory, and a directory that is not there
+		// holds nothing.
+		{"a/c/d/", nil},
+		{"a/zzz/", nil},
+		{"zzz/y", nil},
 		{"zzz", nil},
 	}
 	for _, tt := range tests {

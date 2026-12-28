@@ -1325,6 +1325,15 @@ first one is emptied when the store opens, on the argument that what is in it
 belongs to a dead process, and an upload somebody will resume tomorrow is the
 opposite of that.
 
+**The disk store lists a prefix from the directory it names** (#663), not
+from the root: the walk read every directory on the way down whole, and the
+one a day's derived objects share holds an entry per blob stored that day.
+Listing one blob's thumbnails -- which `dropBlob` does for every blob it
+drops -- cost 3.8, 43 and 135 ms with a thousand, ten thousand and thirty
+thousand blobs in the day, and is 0.1 ms whatever the day holds. Each step
+down is looked at without following it, so a symlink is still nobody's
+second name, and the two reserved directories are still in no listing.
+
 **A blob key is an opaque string the database owns**, never derived from the
 path and never from a content hash. That is what lets a Nextcloud bucket be
 adopted in place: its objects are already named `urn:oid:<fileid>` with the tree
