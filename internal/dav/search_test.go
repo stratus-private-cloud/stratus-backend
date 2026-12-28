@@ -236,7 +236,7 @@ func TestTheOriginIsASearchArbiter(t *testing.T) {
 	tree := withUser(dav.Handler(prefix, svc, store), "edu")
 	do(t, tree, http.MethodPut, "/files/lisbon.jpg", "x")
 
-	origin := withUser(dav.Root("/", dav.Searchable("/", prefix, store), "files"), "edu")
+	origin := withUser(dav.Root("/", dav.Searchable("/", prefix, store), "", "files"), "edu")
 
 	if got := do(t, origin, http.MethodOptions, "/", "").Header().Get("DASL"); got != "<DAV:basicsearch>" {
 		t.Fatalf("OPTIONS / says DASL %q, want <DAV:basicsearch>", got)
@@ -319,7 +319,7 @@ func TestTheOriginTakesACollectionUnderTheTree(t *testing.T) {
 	do(t, tree, http.MethodPut, "/files/holiday/lisbon.jpg", "x")
 	do(t, tree, http.MethodPut, "/files/lisbon.jpg", "y")
 
-	origin := withUser(dav.Root("/", dav.Searchable("/", prefix, store), "files"), "edu")
+	origin := withUser(dav.Root("/", dav.Searchable("/", prefix, store), "", "files"), "edu")
 	rec := do(t, origin, "SEARCH", "/", searchUnder("/files/holiday/", "lisbon"))
 
 	want := []string{"/files/holiday/lisbon.jpg"}
@@ -332,7 +332,7 @@ func TestTheOriginTakesACollectionUnderTheTree(t *testing.T) {
 // answers the method the way it answers every other one it has not got.
 func TestARootWithNoFinderDoesNotOfferSearch(t *testing.T) {
 	t.Parallel()
-	bare := withUser(dav.Root("/", nil, "files"), "edu")
+	bare := withUser(dav.Root("/", nil, "", "files"), "edu")
 
 	options := do(t, bare, http.MethodOptions, "/", "")
 	if got := options.Header().Get("DASL"); got != "" {

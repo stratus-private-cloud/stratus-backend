@@ -1602,6 +1602,14 @@ and signs every browser out with them, because both keys come from it. And a
 shared path that is renamed breaks its own link, since a signature names a path
 and not a file.
 
+**A link gives nobody a way to guess your password.** What signs it is a
+secret this server made for itself the first time it started and keeps in the
+database, together with your credentials -- so a link is still withdrawn by a
+password change, and it survives a restore from a backup, but holding one is
+no help in working out the password behind it. It follows that **the database
+is where your links live**: start again from an empty one and every link
+handed out before is dead.
+
 What comes back is the whole address, built from the name this server was
 reached at — so if a proxy in front does not pass that on, the link will say
 the wrong one and you can see that it does. Beside it is a button that opens

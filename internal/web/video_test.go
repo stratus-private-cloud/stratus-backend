@@ -57,7 +57,7 @@ func newCinema(t *testing.T) *cinema {
 		BuildDate: buildDate,
 		Verifier:  creds,
 		Sessions:  auth.NewSessions(creds, auth.DefaultSessionTTL),
-		Shares:    auth.NewShares(creds),
+		Shares:    auth.NewShares(creds, []byte("a secret for the tests")),
 		Files:     s,
 		Thumbs:    thumbs,
 		Index:     meta,
@@ -180,7 +180,7 @@ func TestThePlayerSignsWhatAReceiverFetches(t *testing.T) {
 
 	// A page that arrived with a signature uses that one rather than minting a
 	// second: the link somebody was sent is what the film is read with.
-	token := auth.NewShares(credentials()).Issue(username, "film.mkv", false, time.Time{})
+	token := auth.NewShares(credentials(), []byte("a secret for the tests")).Issue(username, "film.mkv", false, time.Time{})
 	page = get(t, c, "/files/film.mkv?play&k="+token).Body.String()
 	for _, m := range sourceSrc.FindAllStringSubmatch(page, -1) {
 		if !strings.Contains(unescape(m[1]), token) {
@@ -208,7 +208,7 @@ func TestThePlaylist(t *testing.T) {
 		t.Error("a Chromecast's receiver cannot read a playlist without CORS")
 	}
 
-	token := auth.NewShares(credentials()).Issue(username, "film.mkv", false, time.Time{})
+	token := auth.NewShares(credentials(), []byte("a secret for the tests")).Issue(username, "film.mkv", false, time.Time{})
 	shared := get(t, c, "/files/film.mkv?hls=index.m3u8&k="+token).Body.String()
 	if !strings.Contains(shared, "?hls=0-6023-150-0.ts&k=") {
 		t.Errorf("a shared playlist's segments do not carry the signature:\n%s", shared)
@@ -315,7 +315,7 @@ func newEncodingCinema(t *testing.T) (*cinema, *fakeEncoder) {
 		BuildDate: buildDate,
 		Verifier:  creds,
 		Sessions:  auth.NewSessions(creds, auth.DefaultSessionTTL),
-		Shares:    auth.NewShares(creds),
+		Shares:    auth.NewShares(creds, []byte("a secret for the tests")),
 		Files:     s,
 		Thumbs:    thumbs,
 		Index:     meta,

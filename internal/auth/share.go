@@ -38,7 +38,7 @@ var ErrShareInvalid = errors.New("auth: invalid share link")
 
 // shareVersion prefixes every token and is covered by the signature, so a token
 // of an older shape cannot be read as a newer one.
-const shareVersion = "k1"
+const shareVersion = "k2"
 
 // The two shapes a link has, written into the token and signed with it: one
 // file, or a folder and everything under it.
@@ -65,14 +65,32 @@ type Shares struct {
 	key []byte
 }
 
-// NewShares derives the signing key from the credentials, the way NewSessions
-// does and with a context string of its own -- so a session cookie can never be
-// read as a link, nor a link as a cookie, even though one password is behind
-// both.
-func NewShares(c Credentials) *Shares {
-	mac := hmac.New(sha256.New, []byte(c.Password))
-	mac.Write([]byte("stratus share link v1\x00" + c.Username))
+// ShareSecretSize is how long the secret NewShares is keyed with is.
+const ShareSecretSize = 32
+
+// NewShares derives the signing key from a secret only this server holds and
+// from the credentials, under a context string of its own -- so a session
+// cookie can never be read as a link, nor a link as a cookie.
+//
+// The secret is the point (#661). The key used to be the password's alone,
+// and a link carries its payload and its signature, so whoever was handed one
+// could try passwords against it at home, two HMACs a guess, past the login
+// throttle. Keyed by random bytes a link's holder has never seen, a guess has
+// nothing to be checked against. The credentials stay in it so that changing
+// the password still revokes every link.
+func NewShares(c Credentials, secret []byte) *Shares {
+	mac := hmac.New(sha256.New, secret)
+	mac.Write([]byte("stratus share link v2\x00" + c.Username + "\x00" + c.Password))
 	return &Shares{key: mac.Sum(nil)}
+}
+
+// Key is the signing key, as a client that mints its own links is handed it.
+//
+// stratus-app makes the URL a Chromecast fetches without asking for one, and
+// could when the key was a function of what it already had. It reads this
+// instead, authenticated, as a property of the origin: see dav.Root.
+func (s *Shares) Key() string {
+	return base64.RawURLEncoding.EncodeToString(s.key)
 }
 
 // Issue returns the token for a link to path, owned by owner.

@@ -153,7 +153,7 @@ func passkeysOver(t *testing.T, limit auth.ThrottleConfig) (http.Handler, db.Sto
 	store := &switchable{to: meta}
 	return web.Handler(web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: auth.NewThrottle(creds, limit),
-		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 		Files: s, Thumbs: thumbs, Index: meta, Playlists: playlistsOf(meta), Indexing: indexing(meta),
 		Passkeys: store, Owner: username, TrashRetention: aMonth,
 	}), meta, func(method string) { store.to = dbtest.FailOn(t, meta, method) }

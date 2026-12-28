@@ -146,7 +146,7 @@ func browserWithPeople(t *testing.T, p web.People, on bool, fail ...string) (htt
 	}
 	h := web.Handler(web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: creds,
-		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 		Files: s, Thumbs: thumbs, Index: index, Playlists: playlistsOf(meta), Indexing: ix,
 		TrashRetention: aMonth,
 	})

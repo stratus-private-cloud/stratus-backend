@@ -1,7 +1,9 @@
 package dav
 
 import (
+	"bytes"
 	"encoding/xml"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -37,7 +39,12 @@ const rootMethods = "OPTIONS, PROPFIND"
 // search answers SEARCH here. The origin is a search arbiter because it is
 // the collection that contains everything, which is what a client rooted at
 // the origin -- stratus-app is one -- has to be able to ask.
-func Root(prefix string, search http.Handler, children ...string) http.Handler {
+//
+// shareKey is what a client signs its own share links with (#661), answered
+// as the share-key property of this collection and only to a PROPFIND that
+// names it: it is a credential, so it is not in an allprop for a client that
+// lists properties to keep. Empty answers none.
+func Root(prefix string, search http.Handler, shareKey string, children ...string) http.Handler {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix != "/" {
 		prefix += "/"
@@ -99,6 +106,9 @@ func Root(prefix string, search http.Handler, children ...string) http.Handler {
 		// those have a tree to walk and this has three names. A FileSystem for
 		// it would be more code than the XML it would produce.
 		responses := []collectionResponse{{Href: prefix, Name: strings.Trim(prefix, "/")}}
+		if shareKey != "" && asksForShareKey(r) {
+			responses[0].ShareKey = shareKey
+		}
 		if r.Header.Get("Depth") == "1" {
 			for _, name := range children {
 				responses = append(responses, collectionResponse{
@@ -118,6 +128,42 @@ func Root(prefix string, search http.Handler, children ...string) http.Handler {
 type collectionResponse struct {
 	Href string
 	Name string
+	// ShareKey is the origin's alone, and only when it was asked for.
+	ShareKey string
+}
+
+var shareKeyName = xml.Name{Space: stratusNamespace, Local: "share-key"}
+
+// asksForShareKey reads whether a PROPFIND names the property, and puts the
+// body back.
+func asksForShareKey(r *http.Request) bool {
+	if r.Body == nil || r.Body == http.NoBody {
+		return false
+	}
+	head, err := io.ReadAll(io.LimitReader(r.Body, infoPeek))
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(head), r.Body), r.Body}
+	if err != nil {
+		return false
+	}
+	dec := xml.NewDecoder(bytes.NewReader(head))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if start, ok := tok.(xml.StartElement); ok && start.Name == shareKeyName {
+			return true
+		}
+	}
+}
+
+type shareKeyProp struct {
+	XMLName xml.Name `xml:"share-key"`
+	Xmlns   string   `xml:"xmlns,attr"`
+	Key     string   `xml:",chardata"`
 }
 
 // writeMultiStatus answers a PROPFIND with the collections given.
@@ -129,6 +175,7 @@ func writeMultiStatus(w http.ResponseWriter, responses []collectionResponse) {
 			ResourceType struct {
 				Collection struct{} `xml:"D:collection"`
 			} `xml:"D:resourcetype"`
+			ShareKey *shareKeyProp
 		} `xml:"D:prop"`
 		Status string `xml:"D:status"`
 	}
@@ -148,6 +195,9 @@ func writeMultiStatus(w http.ResponseWriter, responses []collectionResponse) {
 		var item response
 		item.Href = r.Href
 		item.Propstat.Prop.DisplayName = r.Name
+		if r.ShareKey != "" {
+			item.Propstat.Prop.ShareKey = &shareKeyProp{Xmlns: stratusNamespace, Key: r.ShareKey}
+		}
 		item.Propstat.Status = "HTTP/1.1 200 OK"
 		out.Response = append(out.Response, item)
 	}

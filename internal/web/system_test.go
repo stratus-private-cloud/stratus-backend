@@ -20,7 +20,7 @@ func statusWith(t *testing.T, started time.Time, sweep web.Sweep, sys web.System
 	creds := credentials()
 	h := web.Handler(web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: creds,
-		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 		Files: s, Indexing: indexing(meta), TrashRetention: aMonth,
 		Started: started, Database: "sqlite", Storage: "file",
 		Sweep:  func() web.Sweep { return sweep },
@@ -97,7 +97,7 @@ func statusWithBackup(t *testing.T, b web.Backup) string {
 	creds := credentials()
 	h := web.Handler(web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: creds,
-		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 		Files: files.New(blobs, meta), Indexing: indexing(meta), TrashRetention: aMonth,
 		Backup: func() web.Backup { return b },
 	})

@@ -120,7 +120,7 @@ func TestStatusSaysWhenPicturesAreOnlyMadeOnRequest(t *testing.T) {
 		BuildDate: buildDate,
 		Verifier:  creds,
 		Sessions:  auth.NewSessions(creds, auth.DefaultSessionTTL),
-		Shares:    auth.NewShares(creds),
+		Shares:    auth.NewShares(creds, []byte("a secret for the tests")),
 		Files:     s,
 		Thumbs:    thumbs,
 		Index:     meta,

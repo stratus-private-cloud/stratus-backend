@@ -44,7 +44,7 @@ func settingsHandlerMore(t *testing.T, fixed map[string]string, more func(*web.D
 	creds := credentials()
 	deps := web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: creds,
-		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 		Files: s, Thumbs: thumbs, Index: meta, Playlists: playlistsOf(meta), Indexing: indexing(meta),
 		Playback: web.Playback{}, TrashRetention: aMonth, Settings: editor.Values, Editor: editor,
 		Zones:     []string{"America/New_York", "Europe/Madrid", "UTC"},

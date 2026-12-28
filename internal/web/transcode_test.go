@@ -59,7 +59,7 @@ func newJukebox(t *testing.T) *jukebox {
 		BuildDate: buildDate,
 		Verifier:  creds,
 		Sessions:  auth.NewSessions(creds, auth.DefaultSessionTTL),
-		Shares:    auth.NewShares(creds),
+		Shares:    auth.NewShares(creds, []byte("a secret for the tests")),
 		Files:     s,
 		Thumbs:    thumbs,
 		Index:     meta,
@@ -113,7 +113,7 @@ func TestATrackIsTranscodedAtItsOwnURL(t *testing.T) {
 	t.Parallel()
 	j := newJukebox(t)
 	j.track(t, "song.opus", opus())
-	token := auth.NewShares(credentials()).Issue(username, "song.opus", false, time.Time{})
+	token := auth.NewShares(credentials(), []byte("a secret for the tests")).Issue(username, "song.opus", false, time.Time{})
 	target := "/files/song.opus?format=mp3&k=" + token
 
 	checked := head(t, j, target)
@@ -210,7 +210,7 @@ func TestALinkToOneTrackTranscodesNoOther(t *testing.T) {
 	j := newJukebox(t)
 	j.track(t, "song.opus", opus())
 	j.track(t, "other.opus", opus())
-	token := auth.NewShares(credentials()).Issue(username, "song.opus", false, time.Time{})
+	token := auth.NewShares(credentials(), []byte("a secret for the tests")).Issue(username, "song.opus", false, time.Time{})
 
 	if rec := get(t, j, "/files/other.opus?format=mp3&k="+token); rec.Code != http.StatusForbidden {
 		t.Errorf("another track = %d, want 403", rec.Code)

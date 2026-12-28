@@ -184,7 +184,7 @@ func TestASearchSurvivesWhatItCannotRead(t *testing.T) {
 	} {
 		h := web.Handler(web.Deps{
 			Version: version, BuildDate: buildDate, Verifier: creds,
-			Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+			Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 			Files: s, Thumbs: thumbs, Index: meta, Indexing: indexing(meta), Playback: web.Playback{},
 			Calendars: deps[0].(web.Calendars), Contacts: deps[1].(web.Contacts),
 		})
