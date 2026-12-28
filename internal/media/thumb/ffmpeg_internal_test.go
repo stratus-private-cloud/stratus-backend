@@ -349,11 +349,23 @@ func TestDecodeScaledStopsWhenTheCallerLeaves(t *testing.T) {
 func TestRunFFmpegWithNoBinary(t *testing.T) {
 	t.Parallel()
 
-	_, err := runFFmpeg(t.Context(), filepath.Join(t.TempDir(), "ffmpeg"), "clip.mp4", 96, 0)
+	_, err := runFFmpeg(t.Context(), filepath.Join(t.TempDir(), "ffmpeg"), "clip.mp4", 96, 0, true)
 	if err == nil {
 		t.Fatal("a binary that is not there produced a frame")
 	}
 	if !strings.Contains(err.Error(), "ffmpeg") {
 		t.Errorf("err = %v, want it to name what is missing", err)
+	}
+}
+
+// TestNobodyWaitingIsGivenLonger is #612: the pass ahead was held to the
+// thirty seconds a page is.
+func TestNobodyWaitingIsGivenLonger(t *testing.T) {
+	t.Parallel()
+	if got := decodeTimeout(t.Context()); got != thumbTimeout {
+		t.Errorf("a decode somebody waits on is given %v, want %v", got, thumbTimeout)
+	}
+	if got := decodeTimeout(unwatched(t.Context())); got != aheadTimeout {
+		t.Errorf("a decode nobody waits on is given %v, want %v", got, aheadTimeout)
 	}
 }

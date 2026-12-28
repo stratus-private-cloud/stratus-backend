@@ -127,6 +127,7 @@ func (t *Service) Prepare(ctx context.Context, f db.File) (db.ThumbState, error)
 // PrepareFrom is Prepare over bytes Hold has already read, or over the store
 // when held is nil.
 func (t *Service) PrepareFrom(ctx context.Context, f db.File, held io.ReadSeeker) (db.ThumbState, error) {
+	ctx = unwatched(ctx)
 	v := verdict{note: verdictKey(f.BlobKey), says: ErrNoThumbnail, file: f.ID, blobKey: f.BlobKey}
 
 	if !CanThumbnail(f.Path, f.Size) {
