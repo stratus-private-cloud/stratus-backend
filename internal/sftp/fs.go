@@ -411,9 +411,10 @@ func (r *reader) ReadAt(p []byte, off int64) (int, error) {
 		r.buf, r.bufAt, r.pos = r.buf[:0], off, off
 	}
 	for r.pos < end {
-		chunk := make([]byte, min(end-r.pos, 256<<10))
-		n, err := io.ReadFull(r.body, chunk)
-		r.buf = append(r.buf, chunk[:n]...)
+		want := int(min(end-r.pos, 256<<10))
+		r.buf = slices.Grow(r.buf, want)
+		n, err := io.ReadFull(r.body, r.buf[len(r.buf):len(r.buf)+want])
+		r.buf = r.buf[:len(r.buf)+n]
 		r.pos += int64(n)
 		if err != nil {
 			if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
@@ -423,7 +424,9 @@ func (r *reader) ReadAt(p []byte, off int64) (int, error) {
 		}
 	}
 	n := copy(p, r.buf[off-r.bufAt:min(end, r.pos)-r.bufAt])
-	if drop := int64(len(r.buf)) - readWindow; drop > 0 {
+	// Trimmed at twice the window and not at every read, which moved a
+	// megabyte for each 32 KB packet served (#671).
+	if drop := int64(len(r.buf)) - readWindow; drop >= readWindow {
 		r.buf = append(r.buf[:0], r.buf[drop:]...)
 		r.bufAt += drop
 	}

@@ -131,6 +131,35 @@ func TestTheReaderAnswersBackwardsFromMemory(t *testing.T) {
 	}
 }
 
+// TestTheReaderKeepsItsWindowAcrossATrim: a download read in order, each
+// packet followed by the one before it again, never seeks -- what is kept is
+// trimmed now and then, and never to less than the window.
+func TestTheReaderKeepsItsWindowAcrossATrim(t *testing.T) {
+	t.Parallel()
+	data := make([]byte, 5*readWindow)
+	for i := range data {
+		data[i] = byte(i * 13)
+	}
+	seeker := &countingSeeker{ReadSeeker: bytes.NewReader(data)}
+	r := &reader{body: seeker, size: int64(len(data))}
+	const packet = 32 << 10
+	p := make([]byte, packet)
+	for off := int64(0); off < int64(len(data)); off += packet {
+		for _, at := range []int64{off, max(off-readWindow+packet, 0)} {
+			n, err := r.ReadAt(p, at)
+			if err != nil || !bytes.Equal(p[:n], data[at:at+packet]) {
+				t.Fatalf("ReadAt(%d) = %d, %v", at, n, err)
+			}
+		}
+		if len(r.buf) > 2*readWindow {
+			t.Fatalf("%d bytes kept at %d, want no more than two windows", len(r.buf), off)
+		}
+	}
+	if seeker.seeks != 0 {
+		t.Errorf("%d seeks for a download read in order, want none", seeker.seeks)
+	}
+}
+
 type countingSeeker struct {
 	io.ReadSeeker
 	seeks int
