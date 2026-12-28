@@ -11,7 +11,7 @@ import (
 
 func shares(t *testing.T) *auth.Shares {
 	t.Helper()
-	return auth.NewShares(auth.Credentials{Username: "edu", Password: "an example password"})
+	return auth.NewShares(auth.Credentials{Username: "edu", Password: "an example password"}, []byte("a secret for the tests"))
 }
 
 // TestShareRoundTrip is the ordinary case, both shapes.
@@ -97,11 +97,15 @@ func TestShareRefusesWhatItDidNotSign(t *testing.T) {
 	now := time.Now()
 	token := s.Issue("edu", "album", true, time.Time{})
 
-	other := auth.NewShares(auth.Credentials{Username: "edu", Password: "a different password"})
+	other := auth.NewShares(auth.Credentials{Username: "edu", Password: "a different password"}, []byte("a secret for the tests"))
 	if _, err := other.Verify(token, "album", now); !errors.Is(err, auth.ErrShareInvalid) {
 		t.Error("a link signed by one password opened under another")
 	}
-	renamed := auth.NewShares(auth.Credentials{Username: "someone", Password: "an example password"})
+	elsewhere := auth.NewShares(auth.Credentials{Username: "edu", Password: "an example password"}, []byte("another server's secret"))
+	if _, err := elsewhere.Verify(token, "album", now); !errors.Is(err, auth.ErrShareInvalid) {
+		t.Error("a link signed under one secret opened under another")
+	}
+	renamed := auth.NewShares(auth.Credentials{Username: "someone", Password: "an example password"}, []byte("a secret for the tests"))
 	if _, err := renamed.Verify(token, "album", now); !errors.Is(err, auth.ErrShareInvalid) {
 		t.Error("renaming the user left the links open")
 	}
@@ -117,7 +121,8 @@ func TestShareRefusesWhatItDidNotSign(t *testing.T) {
 	broken := map[string]string{
 		"nothing at all":   "",
 		"not a token":      "hello",
-		"a newer shape":    "k2." + strings.Join(parts[1:], "."),
+		"a newer shape":    "k3." + strings.Join(parts[1:], "."),
+		"the shape before": "k1." + strings.Join(parts[1:], "."),
 		"a turned shape":   strings.Join([]string{parts[0], parts[1], parts[2], "f", parts[4], parts[5]}, "."),
 		"another path":     strings.Join([]string{parts[0], parts[1], "b3RoZXI", parts[3], parts[4], parts[5]}, "."),
 		"another owner":    strings.Join([]string{parts[0], "c29tZWJvZHk", parts[2], parts[3], parts[4], parts[5]}, "."),
@@ -135,5 +140,23 @@ func TestShareRefusesWhatItDidNotSign(t *testing.T) {
 				t.Errorf("%s was accepted", name)
 			}
 		})
+	}
+}
+
+// TestShareFormat pins the bytes, because two repositories write them: the
+// key stratus-app reads from the origin and the token it signs with it are
+// asserted there against these same values (#661).
+func TestShareFormat(t *testing.T) {
+	t.Parallel()
+	s := auth.NewShares(auth.Credentials{Username: "edu", Password: "an example password"},
+		[]byte("0123456789abcdef0123456789abcdef"))
+
+	const key = "dD_qXqIOb1_kRjaCw8T3sitjg8x2ObpreETvRl2S7bI"
+	if got := s.Key(); got != key {
+		t.Errorf("Key = %q, want %q", got, key)
+	}
+	const token = "k2.ZWR1.YWxidW0vYSBiLmpwZw.f.0.KVlOcZmOa5GHCwbAfX0YJ7q-jfc7ap6HhnjcBfBAqbo"
+	if got := s.Issue("edu", "album/a b.jpg", false, time.Time{}); got != token {
+		t.Errorf("Issue = %q, want %q", got, token)
 	}
 }

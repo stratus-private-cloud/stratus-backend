@@ -61,7 +61,7 @@ func TestStatusWithoutCalendarsOrContacts(t *testing.T) {
 			creds := credentials()
 			h := web.Handler(web.Deps{
 				Version: version, BuildDate: buildDate, Verifier: creds,
-				Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+				Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 				Files: s, Thumbs: thumbs, Indexing: indexing(meta), Playback: web.Playback{},
 				Calendars: calendar.New(broken), Contacts: contacts.New(broken),
 			})

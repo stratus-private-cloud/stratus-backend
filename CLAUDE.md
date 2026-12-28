@@ -605,24 +605,37 @@ Hard constraints, in the same spirit as the rest of the project:
   failure nobody notices. The link carries `download`, so a browser does not
   navigate to an answer that may break.
 
-  **A token is a pure function of the credentials, and that is deliberate.**
-  Anything holding the username and the password can compute the same key and
-  mint the same link, `stratus-app` included -- which is how the app gets a URL
-  a Chromecast can fetch without asking this server for one, and therefore
-  without the private JSON endpoint principle 2 forbids. There is no call to
-  make: the answer was already derivable from what the client has.
+  **The key is the server's, and a client that signs reads it** (#661). A
+  token used to be a pure function of the credentials, which is how
+  `stratus-app` got a URL a Chromecast can fetch without asking for one --
+  and how anybody handed a link could test passwords against it at home, two
+  HMACs a guess, past the login throttle: a link carries its payload and its
+  signature, and nothing else went into the key. So the key is now keyed by
+  thirty-two random bytes this server made, `STRATUS_SHARE_SECRET`, a row
+  beside the settings as the SFTP host key is and for its reason -- it
+  travels with the backup, so a restored server honours its links. The
+  credentials stay in it, so a password change still revokes every link.
+  Stretching the password was the alternative and only prices a guess.
 
-  What that costs is a format shared across two repositories, so it is written
-  down rather than left to be read out of the code:
+  **The app reads the key as a property of the origin**: `share-key`, in the
+  namespace `has-preview` is in, on `/` and only to a `PROPFIND` that names it
+  -- it is a credential, so an allprop does not carry it. That is the
+  extension principle 2 warns about, taken a third time on the same terms:
+  against any other server the property is absent and the app offers no
+  links, which is what it did there already. `k1` is refused; nothing was
+  kept of it, since a link signed that way is the thing being closed.
 
-      key     = HMAC-SHA256(key: password, msg: "stratus share link v1\x00" + username)
-      payload = "k1" "." b64url(owner) "." b64url(path) "." ("f" | "d") "." unix-expiry-or-0
+  The format is shared across two repositories, so it is written down:
+
+      key     = HMAC-SHA256(key: secret, msg: "stratus share link v2\x00" + username + "\x00" + password)
+      share-key = b64url(key)
+      payload = "k2" "." b64url(owner) "." b64url(path) "." ("f" | "d") "." unix-expiry-or-0
       token   = payload "." b64url(HMAC-SHA256(key: key, msg: payload))
 
   where `f` is one file and `d` is a path and everything under it, and the
-  expiry is `0` for a link with none. The `k1` is what makes changing the shape
-  safe: a client minting an older one is refused rather than misread, which is
-  the whole reason the version is inside the signature.
+  expiry is `0` for a link with none. The version is inside the signature, so
+  a client minting an older shape is refused rather than misread.
+  `TestShareFormat` pins a key and a token the app's tests assert too.
 
 - CSRF is that cookie's `SameSite=Lax` plus `http.CrossOriginProtection` from
   the standard library, and it is wired **inside `internal/web`** rather than by

@@ -25,7 +25,7 @@ func TestAPageAsksTheSettingsEachTime(t *testing.T) {
 	now := config.Values{IndexInterval: time.Hour, ThumbsAhead: true, TrashRetention: aMonth, Zone: time.UTC}
 	h := web.Handler(web.Deps{
 		Version: version, BuildDate: buildDate, Verifier: creds,
-		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds),
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL), Shares: auth.NewShares(creds, []byte("a secret for the tests")),
 		Files: s, Thumbs: thumbs, Index: meta, Playlists: playlistsOf(meta), Indexing: indexing(meta),
 		Playback: web.Playback{}, TrashRetention: aMonth, Calendars: calendar.New(meta),
 		Settings: func() config.Values { return now },

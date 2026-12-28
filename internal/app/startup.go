@@ -96,6 +96,9 @@ func (a *App) open(ctx context.Context) (deps Deps, err error) {
 	if a.level != nil {
 		a.level.Set(deps.Settings.Values().LogLevel)
 	}
+	if deps.ShareSecret, err = shareSecret(ctx, deps.Database, time.Now()); err != nil {
+		return deps, err
+	}
 
 	// One file layer for the whole process, and the watcher that tells the
 	// indexer about a write as it happens. The variable is read by the watcher

@@ -150,6 +150,9 @@ type App struct {
 type Deps struct {
 	Storage  storage.Storage
 	Database db.Store
+	// ShareSecret keys the share links (#661): read from the database, made
+	// there the first time.
+	ShareSecret []byte
 	// Files is the one file layer this process has, shared by every surface,
 	// the sweep and the indexer. One rather than one each because it carries
 	// the watcher that tells the indexer a file has just landed: a second
@@ -266,7 +269,14 @@ func (a *App) Handler(deps Deps) http.Handler {
 		// A share link is the other way in, and only for a plain read: the app
 		// needs a URL a Chromecast can fetch, and this is the surface it
 		// already speaks. See internal/dav/signed.go.
-		shares := auth.NewShares(creds)
+		// Deps built by hand carry no secret, and a key from no secret would
+		// be the password's alone again: one for this process instead, whose
+		// links end with it.
+		secret := deps.ShareSecret
+		if len(secret) == 0 {
+			secret = newShareSecret()
+		}
+		shares := auth.NewShares(creds, secret)
 		// The web UI's session opens every surface, so a page can use the
 		// protocols rather than grow an API of its own: see auth.Session, and
 		// why the cookie counts only on a request the browser calls its own.
@@ -375,7 +385,7 @@ func (a *App) Handler(deps Deps) http.Handler {
 		// is answered by a synthetic listing of the mounts below it, which is
 		// also what the Windows redirector probes before it will mount anything
 		// at all (#281).
-		mux.Handle("/", collection(dav.Root("/", dav.Searchable("/", filesPrefix, deps.Database),
+		mux.Handle("/", collection(dav.Root("/", dav.Searchable("/", filesPrefix, deps.Database), shares.Key(),
 			"calendars", "contacts", "files", "music", "people", "photos", "playlists", "trash", "videos")))
 	}
 	// The log is outside the compression so that the bytes it counts are the

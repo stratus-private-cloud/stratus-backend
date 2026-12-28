@@ -12,7 +12,7 @@ import (
 // root is the collection the whole server is, with the children it is given.
 func root(t *testing.T) http.Handler {
 	t.Helper()
-	return dav.Root("/", nil, "files", "photos", "playlists")
+	return dav.Root("/", nil, "", "files", "photos", "playlists")
 }
 
 // TestTheRootAdvertisesWebDAV is the answer the Windows redirector probes for
@@ -129,5 +129,50 @@ func TestTheRootIsOnePathAndNotASubtree(t *testing.T) {
 				t.Errorf("%s %s = %d, want 404", method, target, rec.Code)
 			}
 		}
+	}
+}
+
+// TestTheRootHandsOutTheShareKeyOnlyWhenNamed: the key a client signs its own
+// links with is a property here (#661), and a credential, so a client that
+// asks for every property is not handed it to keep.
+func TestTheRootHandsOutTheShareKeyOnlyWhenNamed(t *testing.T) {
+	t.Parallel()
+	h := dav.Root("/", nil, "the-key", "files")
+	propfind := func(body string) string {
+		req := httptest.NewRequestWithContext(t.Context(), "PROPFIND", "/", strings.NewReader(body))
+		req.Header.Set("Depth", "1")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusMultiStatus {
+			t.Fatalf("PROPFIND / = %d, want 207", rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	named := propfind(`<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:S="https://github.com/C0piIot/stratus"><D:prop><S:share-key/></D:prop></D:propfind>`)
+	if !strings.Contains(named, `<share-key xmlns="https://github.com/C0piIot/stratus">the-key</share-key>`) {
+		t.Errorf("a PROPFIND naming share-key was not answered with it: %s", named)
+	}
+	if strings.Count(named, "the-key") != 1 {
+		t.Errorf("the key is on more than the origin itself: %s", named)
+	}
+
+	for name, body := range map[string]string{
+		"no body":      "",
+		"allprop":      `<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:allprop/></D:propfind>`,
+		"another prop": `<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:displayname/></D:prop></D:propfind>`,
+	} {
+		if got := propfind(body); strings.Contains(got, "the-key") {
+			t.Errorf("%s was handed the share key: %s", name, got)
+		}
+	}
+
+	none := dav.Root("/", nil, "", "files")
+	req := httptest.NewRequestWithContext(t.Context(), "PROPFIND", "/", strings.NewReader(
+		`<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:S="https://github.com/C0piIot/stratus"><D:prop><S:share-key/></D:prop></D:propfind>`))
+	rec := httptest.NewRecorder()
+	none.ServeHTTP(rec, req)
+	if strings.Contains(rec.Body.String(), "share-key") {
+		t.Errorf("a root with no key answered one: %s", rec.Body.String())
 	}
 }
