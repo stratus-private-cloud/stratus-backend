@@ -1332,7 +1332,9 @@ What turning it on costs, so nobody finds out the hard way:
   library by a background pass after the thumbnails and only while nobody is
   browsing, which fetches each original once more: about 0.4 s a photograph on
   one arm64 core, so a library of 50,000 is most of a day the first time and a
-  second per upload after that. `/status` counts it. An upgrade from a version
+  second per upload after that. The model is given a thread per CPU the
+  server may use; `STRATUS_EMBED_THREADS` says another number, for a machine
+  that is shared. `/status` counts it. An upgrade from a version
   that read the stored thumbnail instead reads the library again, once.
 - **Memory only while it is used.** The model runs in a helper process,
   `stratus-embed`, one per half, started when it is needed and stopped after
@@ -1868,7 +1870,8 @@ offered, so whatever an install wrote in its compose file or its platform's
 dashboard is what runs — and a value stored before somebody set the variable
 comes back if they unset it. What opens the database and the store, the
 credentials, the Sentry DSN, `STRATUS_INCOMING_DIR`, `STRATUS_EMBED_MODEL`,
-`STRATUS_FACES_MODEL` and `STRATUS_SFTP_HOST_KEY` are the environment's alone.
+`STRATUS_FACES_MODEL`, `STRATUS_EMBED_THREADS` and `STRATUS_SFTP_HOST_KEY` are
+the environment's alone.
 
 ### Blob storage
 

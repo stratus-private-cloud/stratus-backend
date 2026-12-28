@@ -3194,6 +3194,15 @@ Restraint here is principle 3, not laziness:
   it because nothing had panicked. A caller who leaves first is still a
   cancellation.
 
+  **It is given a thread per CPU the server may use** (#669), as
+  `STRATUS_EMBED_THREADS`, which it had always read and nobody had set: a
+  first pass ran on one core whatever the machine had. `GOMAXPROCS`, so a
+  container's limit counts and one CPU is one thread as before; a variable
+  already in the environment is left alone, which is how a shared machine
+  says fewer. Not a setting on the page, and not measured: no model was at
+  hand. The thumbnail pass stays one decode at a time, since that is how it
+  stands aside for whoever is looking.
+
   **The model is mapped, never loaded**, and that is what put it within a 512
   MB machine: the `.ort` format lets the session keep its weights where the
   file lies (`use_ort_model_bytes_for_initializers`, prepacking off), so the

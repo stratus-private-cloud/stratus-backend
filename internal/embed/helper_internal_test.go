@@ -206,3 +206,23 @@ func TestACallerWhoLeavesIsStillACancellation(t *testing.T) {
 		t.Fatalf("got %v, want the caller's own deadline", err)
 	}
 }
+
+// #669: the helper took one thread unless told, and nothing told it.
+func TestTheHelperIsToldTheCPUsUnlessSomebodySaidHowMany(t *testing.T) {
+	t.Parallel()
+	base := []string{"PATH=/bin", "HOME=/tmp"}
+	for cpus, want := range map[int]string{4: "STRATUS_EMBED_THREADS=4", 1: "STRATUS_EMBED_THREADS=1", 0: "STRATUS_EMBED_THREADS=1"} {
+		got := helperEnv(base, cpus)
+		if len(got) != 3 || got[2] != want || got[0] != "PATH=/bin" {
+			t.Errorf("with %d CPUs the helper starts with %v, want %s after its own", cpus, got, want)
+		}
+	}
+	if len(base) != 2 {
+		t.Errorf("the caller's environment was written to: %v", base)
+	}
+
+	said := []string{"PATH=/bin", "STRATUS_EMBED_THREADS=2"}
+	if got := helperEnv(said, 8); len(got) != 2 || got[1] != "STRATUS_EMBED_THREADS=2" {
+		t.Errorf("a count somebody set was replaced: %v", got)
+	}
+}
