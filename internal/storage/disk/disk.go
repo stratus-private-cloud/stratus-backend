@@ -116,6 +116,10 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, size int64) (s
 // publish renames from to key, making key's parents first, with no prune in
 // between.
 func (s *Store) publish(from, key string) error {
+	return s.place(from, key, s.root.Rename)
+}
+
+func (s *Store) place(from, key string, by func(from, key string) error) error {
 	s.dirs.RLock()
 	defer s.dirs.RUnlock()
 	if dir := path.Dir(key); dir != "." {
@@ -123,14 +127,13 @@ func (s *Store) publish(from, key string) error {
 			return err
 		}
 	}
-	return s.root.Rename(from, key)
+	return by(from, key)
 }
 
-// Copy implements storage.Copier with a hard link: the same bytes under a
+// Copy implements storage.Storage with a hard link: the same bytes under a
 // second name, which costs no room until one of the two is deleted and then
-// frees none. A filesystem that has no links refuses, and so does anything
-// else that goes wrong short of a source that is not there: the caller's own
-// copy is what reports a real failure.
+// frees none. Where there is no linking -- a filesystem without them, a key
+// that is taken -- the file is written again.
 func (s *Store) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, error) {
 	for _, key := range []string{from, to} {
 		if err := storage.ValidateKey(key); err != nil {
@@ -140,24 +143,10 @@ func (s *Store) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, 
 	if err := ctx.Err(); err != nil {
 		return storage.ObjectInfo{}, err
 	}
-	if err := s.link(from, to); err != nil {
-		if isNotFound(err) {
-			return storage.ObjectInfo{}, mapErr(from, err)
-		}
-		return storage.ObjectInfo{}, fmt.Errorf("%w: link %q: %w", errors.ErrUnsupported, to, err)
+	if err := s.place(from, to, s.root.Link); err != nil {
+		return storage.CopyThrough(ctx, s, from, to)
 	}
 	return s.Stat(ctx, to)
-}
-
-func (s *Store) link(from, to string) error {
-	s.dirs.RLock()
-	defer s.dirs.RUnlock()
-	if dir := path.Dir(to); dir != "." {
-		if err := s.root.MkdirAll(dir, dirMode); err != nil {
-			return err
-		}
-	}
-	return s.root.Link(from, to)
 }
 
 // writeTemp drains r into a file under tmpDir and returns its name. The caller

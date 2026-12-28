@@ -327,9 +327,10 @@ func (s *Store) Stat(ctx context.Context, key string) (storage.ObjectInfo, error
 	return objectInfo(key, oi), nil
 }
 
-// Copy implements storage.Copier with CopyObject, which S3 does itself. One
+// Copy implements storage.Storage with CopyObject, which S3 does itself. One
 // request takes an object of up to 5 GiB; a larger one would be a multipart
-// copy, and is refused here for the caller to send through instead.
+// copy, and comes through here instead, as does whatever else a store that
+// is not quite S3 refuses.
 func (s *Store) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, error) {
 	for _, key := range []string{from, to} {
 		if err := storage.ValidateKey(key); err != nil {
@@ -348,7 +349,7 @@ func (s *Store) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, 
 	case isNotFound(err), isUnavailable(err), ctx.Err() != nil:
 		return storage.ObjectInfo{}, mapErr(from, err)
 	}
-	return storage.ObjectInfo{}, fmt.Errorf("%w: copy %q: %w", errors.ErrUnsupported, to, err)
+	return storage.CopyThrough(ctx, s, from, to)
 }
 
 // Delete implements storage.Storage.

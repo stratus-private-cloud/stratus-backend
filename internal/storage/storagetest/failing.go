@@ -34,7 +34,7 @@ var ErrInjected = errors.New("storagetest: injected failure")
 // storageMethods is every call Failing can be asked to break. Naming one that
 // is not here is a test that would silently never fail, so FailOn refuses it.
 var storageMethods = []string{
-	"Put", "Get", "Delete", "Stat", "List",
+	"Put", "Get", "Delete", "Stat", "List", "Copy",
 	"StartUpload", "AppendUpload", "UploadOffset", "CompleteUpload", "AbortUpload",
 }
 
@@ -78,6 +78,14 @@ func (f *Failing) Put(ctx context.Context, key string, r io.Reader, size int64) 
 		return storage.ObjectInfo{}, err
 	}
 	return f.Storage.Put(ctx, key, r, size)
+}
+
+// Copy implements storage.Storage.
+func (f *Failing) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, error) {
+	if err := f.fails("Copy"); err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	return f.Storage.Copy(ctx, from, to)
 }
 
 // Get implements storage.Storage.

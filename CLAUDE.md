@@ -1249,7 +1249,7 @@ Rules that follow from this:
 
 ### Blob storage — `internal/storage`
 
-Narrow interface: `Put`, `Get` (range-capable), `Delete`, `Stat`, `List`.
+Narrow interface: `Put`, `Get` (range-capable), `Copy`, `Delete`, `Stat`, `List`.
 Backends: **disk** and **s3**, both implemented; ftp and others later.
 
 **A second half for writes that arrive over several calls** -- `StartUpload`,
@@ -1388,16 +1388,19 @@ be: `Remove` deletes blobs as soon as its transaction commits, so removing
 either copy would destroy the other. That wants reference counting, or a delete
 that leaves its blobs to the sweep, and both are larger than the feature.
 
-**The store makes the copy where it can** (#670): `storage.Copier`, optional
-as `db.Backuper` is, which is `CopyObject` on S3 and a hard link on disk --
-two keys over the same bytes, safe because a blob is never rewritten under
-its key. The row takes the source's validator, size and type instead of the
-bytes being read out, hashed again and written back: 256 MiB on disk went
-from 3.8 s to under a millisecond, and on S3 it is one request where it was a
-download and an upload. Best effort on purpose: an object over S3's 5 GiB for
-one request, a filesystem with no links and a row with no validator (#24) go
-through the server as before, and room is asked for only then, since a link
-takes none -- nor does deleting one of the two free any.
+**The store makes the copy, as well as it can** (#670): `Copy` is part of
+the port, required as the uploads are, and is `CopyObject` on S3 and a hard
+link on disk -- two keys over the same bytes, safe because a blob is never
+rewritten under its key. The row takes the source's validator, size and type
+instead of the bytes being read out, hashed again and written back: 256 MiB
+on disk went from 3.8 s to under a millisecond, and on S3 it is one request
+where it was a download and an upload. Best effort is the backend's own
+business: an object over S3's 5 GiB for one request, a filesystem with no
+links and a key already taken go through `storage.CopyThrough`, a `Get` into
+a `Put`. `internal/files` still reads one copy itself, of a row with no
+validator (#24), which gets one by being hashed. Room is asked for as if
+every copy took some, since only the store knows: a link takes none, nor
+does deleting one of the two free any.
 
 And because a copy is the first thing here that can predictably fill a disk,
 the port grew `FreeSpace`, which answers a number or `storage.Unlimited` -- a

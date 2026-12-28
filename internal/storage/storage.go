@@ -61,19 +61,6 @@ type ObjectInfo struct {
 	ModTime time.Time
 }
 
-// Copier is a store that can copy an object without the bytes passing through
-// this process: CopyObject on S3, a hard link on disk (#670). Optional, as
-// db.Backuper is, and a caller that finds none reads and writes instead.
-//
-// A blob is never rewritten under its key, which is what makes sharing the
-// bytes behind two keys safe.
-type Copier interface {
-	// Copy makes to the object from is. An error wrapping errors.ErrUnsupported
-	// is this store unable to do it for this object -- too large for one
-	// request, a filesystem with no links -- and says nothing was written.
-	Copy(ctx context.Context, from, to string) (ObjectInfo, error)
-}
-
 // Storage is the blob seam. Implementations live in internal/storage/<driver>
 // and must pass the conformance suite in internal/storage/storagetest.
 //
@@ -102,6 +89,16 @@ type Storage interface {
 	// there is not an error. S3 answers 204 either way, and demanding
 	// ErrNotFound would turn every delete into a HEAD plus a DELETE.
 	Delete(ctx context.Context, key string) error
+
+	// Copy makes to an object with the bytes of from, replacing what was
+	// there, as well as the store can: CopyObject on S3 and a hard link on
+	// disk, neither of which brings a byte through this process, and
+	// [CopyThrough] where that is refused (#670). A blob is never rewritten
+	// under its key, which is what makes two keys over the same bytes safe.
+	//
+	// Whether it takes room is the store's to know, so a caller with a limit
+	// to keep asks FreeSpace as if it did.
+	Copy(ctx context.Context, from, to string) (ObjectInfo, error)
 
 	// FreeSpace reports how many bytes can still be written, or Unlimited when
 	// this backend has no number to give.
@@ -174,4 +171,15 @@ type Storage interface {
 	// AbortUpload discards an upload and everything it accepted. Like Delete it
 	// is idempotent: an upload that is already gone is not an error.
 	AbortUpload(ctx context.Context, key, id string) error
+}
+
+// CopyThrough is Copy the long way, a Get into a Put, for the object a
+// backend cannot copy by itself.
+func CopyThrough(ctx context.Context, s Storage, from, to string) (ObjectInfo, error) {
+	body, info, err := s.Get(ctx, from, All())
+	if err != nil {
+		return ObjectInfo{}, err
+	}
+	defer func() { _ = body.Close() }()
+	return s.Put(ctx, to, body, info.Size)
 }
