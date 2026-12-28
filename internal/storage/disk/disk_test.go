@@ -108,6 +108,46 @@ func TestSymlinkIsNotListed(t *testing.T) {
 	}
 }
 
+// TestASymlinkedDirectoryIsNotListed: a prefix naming a directory through a
+// symlink lists nothing, as a listing from the root never went through one.
+func TestASymlinkedDirectoryIsNotListed(t *testing.T) {
+	t.Parallel()
+	s, dir := newStore(t)
+
+	if _, err := s.Put(t.Context(), "real/photo", strings.NewReader("bytes"), 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real", filepath.Join(dir, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	for _, prefix := range []string{"alias/", "alias/photo", "alias"} {
+		if got := keys(t, s, prefix); len(got) != 0 {
+			t.Errorf("List(%q) = %v, want nothing", prefix, got)
+		}
+	}
+}
+
+// TestAPrefixInsideAReservedDirectoryListsNothing: starting the walk where
+// the prefix points must not be a way into what the walk from the root skips.
+func TestAPrefixInsideAReservedDirectoryListsNothing(t *testing.T) {
+	t.Parallel()
+	s, dir := newStore(t)
+
+	for _, reserved := range []string{".tmp", ".uploads"} {
+		if err := os.MkdirAll(filepath.Join(dir, reserved, "deep"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, reserved, "deep", "orphan"), []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, prefix := range []string{reserved, reserved + "/", reserved + "/deep/", reserved + "/deep/orph", "../", "/"} {
+			if got := keys(t, s, prefix); len(got) != 0 {
+				t.Errorf("List(%q) = %v, want nothing", prefix, got)
+			}
+		}
+	}
+}
+
 // TestTempFilesAreInvisible covers the crash case: a temp file left behind by a
 // process that died mid-upload is garbage, not an object.
 func TestTempFilesAreInvisible(t *testing.T) {
