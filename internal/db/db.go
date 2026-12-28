@@ -162,6 +162,12 @@ type Files interface {
 	// caller keeps the list short enough for one statement.
 	HeldKeys(ctx context.Context, keys []string) ([]string, error)
 
+	// FilesHolding is the file rows that name any of keys, HeldKeys with the
+	// rows in hand: for the sweep, which has a key whose blob is gone and
+	// needs to say which file that is (#685). Not scoped to an owner, and the
+	// caller keeps the list short enough for one statement.
+	FilesHolding(ctx context.Context, keys []string) ([]File, error)
+
 	// DeleteFile removes the file at path, or returns ErrNotFound.
 	//
 	// Unlike a blob delete, this is not idempotent: the caller is asking about

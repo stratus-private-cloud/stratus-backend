@@ -35,7 +35,7 @@ var ErrInjected = errors.New("dbtest: injected failure")
 // test asking for one would silently never fail.
 var repoMethods = []string{
 	"PutFile", "CreateDir", "FileByPath", "ListFiles", "FilesNamed", "ListFilesPage", "MoveFile", "DeleteFile",
-	"BlobKeys", "HeldKeys", "HeldInTrash", "PutMedia", "MediaByFile", "PlacedMedia", "MediaCounts", "MediaStates", "PendingThumbs", "PendingEmbeddings", "WantsEmbedding", "FilesByID",
+	"BlobKeys", "HeldKeys", "FilesHolding", "HeldInTrash", "PutMedia", "MediaByFile", "PlacedMedia", "MediaCounts", "MediaStates", "PendingThumbs", "PendingEmbeddings", "WantsEmbedding", "FilesByID",
 	"PutUpload", "UploadByID", "DeleteUpload", "ExpiredUploads",
 	"Find", "TrackByFile", "CreatePlaylist", "Playlists", "PlaylistByID", "LockPlaylist", "PlaylistTracks",
 	"UpdatePlaylist", "SetPlaylistTracks", "Timeline", "Around", "Months",
@@ -111,6 +111,14 @@ func (f *failingRepo) HeldKeys(ctx context.Context, keys []string) ([]string, er
 		return nil, err
 	}
 	return f.Repo.HeldKeys(ctx, keys)
+}
+
+// FilesHolding implements db.Repo.
+func (f *failingRepo) FilesHolding(ctx context.Context, keys []string) ([]db.File, error) {
+	if err := f.fails("FilesHolding"); err != nil {
+		return nil, err
+	}
+	return f.Repo.FilesHolding(ctx, keys)
 }
 
 // HeldInTrash implements db.Repo.

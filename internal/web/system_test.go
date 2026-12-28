@@ -78,12 +78,12 @@ func TestStatusLeavesOutWhatItCouldNotRead(t *testing.T) {
 func TestStatusSaysWhatTheLastSweepDid(t *testing.T) {
 	t.Parallel()
 	body := statusWith(t, time.Now().Add(-5*time.Minute), web.Sweep{
-		At: time.Now(), Emptied: 4, Deleted: 2, Unaccounted: 1, Uploads: 3, Freed: 5 << 20,
+		At: time.Now(), Emptied: 4, Deleted: 2, Unaccounted: 1, Uploads: 3, Freed: 5 << 20, Missing: 2,
 		Err: "emptying the trash: " + errors.New("the store went away").Error(),
 	}, web.System{})
 	for _, want := range []string{
 		"5.0 MiB freed", "4 out of the trash", "2 orphans deleted", "1 unaccounted for",
-		"3 abandoned uploads", "the store went away", "5 min",
+		"3 abandoned uploads", "the store went away", "5 min", "2 files have no bytes in the store",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the status page does not say %q:\n%s", want, between(body, "data-sweep"))

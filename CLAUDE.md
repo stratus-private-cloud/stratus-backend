@@ -1503,6 +1503,16 @@ database that has just met a store is the moment a sweep is most likely to be
 looking at somebody else's objects. A pass with a part that failed is still
 the last pass, or a store that refuses would be asked every hour.
 
+**The sweep looks the other way too** (#685). It already held every key a
+file names and listed the whole store, and said nothing about a key the
+listing never showed: a file with no bytes was a `500` for whoever opened it.
+`Collect` now crosses each key off as it is listed and asks again about what
+is left -- `db.FilesHolding`, since a file deleted or written over during a
+listing of minutes names the key no longer, then `Stat`, since the store is
+what says a blob is not there. What survives both is `Collected.Missing`: an
+error in the log with twenty paths, and a line under "Last sweep" on
+`/status`. Nothing is repaired, and the trash is not looked at.
+
 What the move costs is the cascades: `media`, `track_annotations` and
 `playlist_entries` hang off `files(id)`, so the extracted metadata, the stars
 and the playlist entries go with the row. They went with a delete before this

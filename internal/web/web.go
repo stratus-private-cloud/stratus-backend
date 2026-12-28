@@ -207,6 +207,8 @@ type Sweep struct {
 	// Uploads the abandoned uploads, and Freed the bytes all of it gave back.
 	Emptied, Deleted, Unaccounted, Uploads int
 	Freed                                  int64
+	// Missing is the files whose bytes the store does not hold (#685).
+	Missing int
 	// Err is the first thing that went wrong, and the rest of the pass still
 	// ran: each of its parts is independent of the others.
 	Err string

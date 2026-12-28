@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -183,7 +185,15 @@ type Collected struct {
 	Deleted int
 	Trashed int
 	Bytes   int64
+	// Missing is the files whose blob the store does not hold (#685), and
+	// MissingPaths the first missingPathsKept of them, for the log.
+	Missing      int
+	MissingPaths []string
 }
+
+// missingPathsKept is how many paths a pass names: enough to go and look,
+// and not a library's worth of log when a store was pointed somewhere else.
+const missingPathsKept = 20
 
 // Collect finds the blobs no row points at: the originals go to the trash and
 // what was derived from them is destroyed.
@@ -217,11 +227,15 @@ func (s *Service) Collect(ctx context.Context, olderThan time.Duration) (Collect
 	// limit worth knowing -- the alternative is paging the listing and asking
 	// the database in batches, which is more machinery than this is worth.
 	referenced := make(map[string]struct{})
+	// unseen is the other direction (#685): the keys a file names that the
+	// listing has not shown yet, and at the end of it the files with no bytes.
+	unseen := make(map[string]struct{})
 	for key, err := range s.meta.BlobKeys(ctx) {
 		if err != nil {
 			return Collected{}, fmt.Errorf("read the referenced keys: %w", err)
 		}
 		referenced[key] = struct{}{}
+		unseen[key] = struct{}{}
 	}
 	// A blob in the trash is not garbage: it has a deletion it belongs to and
 	// a month to live (#274). The sweep is not who decides to throw it away --
@@ -250,6 +264,7 @@ func (s *Service) Collect(ctx context.Context, olderThan time.Duration) (Collect
 		if err != nil {
 			return Collected{}, fmt.Errorf("list the blob store: %w", err)
 		}
+		delete(unseen, info.Key)
 		// The database's own backups (#398). Each is a file with a row now,
 		// but a database put back from one has no row for the backups taken
 		// after it -- AdoptBackups files them on the next start, and this is
@@ -355,7 +370,38 @@ func (s *Service) Collect(ctx context.Context, olderThan time.Duration) (Collect
 		done.Deleted++
 		done.Bytes += info.Size
 	}
+	if err := s.missing(ctx, unseen, &done); err != nil {
+		return done, fmt.Errorf("look for files whose blob is missing: %w", err)
+	}
 	return done, nil
+}
+
+// missing counts the files among unseen whose blob is really gone. Both
+// halves are asked again, since the listing took minutes: a file deleted or
+// written over meanwhile names the key no longer, and the store is the one
+// that says a blob is not there.
+func (s *Service) missing(ctx context.Context, unseen map[string]struct{}, done *Collected) error {
+	keys := slices.Sorted(maps.Keys(unseen))
+	for chunk := range slices.Chunk(keys, heldChunk) {
+		rows, err := s.meta.FilesHolding(ctx, chunk)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			_, err := s.blobs.Stat(ctx, row.BlobKey)
+			if err == nil {
+				continue
+			}
+			if !errors.Is(err, storage.ErrNotFound) {
+				return err
+			}
+			done.Missing++
+			if len(done.MissingPaths) < missingPathsKept {
+				done.MissingPaths = append(done.MissingPaths, row.Path)
+			}
+		}
+	}
+	return nil
 }
 
 // doomedDerived is a derived object that goes even while its parent lives: a
