@@ -3027,6 +3027,16 @@ Restraint here is principle 3, not laziness:
   read where it lies, over ranges, and the window its thumbnail needs is the
   other read.
 
+  **And each size is reduced once per decode** (#668). Every reduction from
+  the source walks all of its pixels -- 0.42 s for twelve megapixels, whatever
+  the size made -- and a pass made four: 96, 300, 300 again for SigLIP and
+  1,600 for faces. `decoded` remembers what it has made, and **the 96 is
+  reduced from the 300, always**, whichever is asked for first, so its pixels
+  do not depend on what else was wanted: 2 ms. A photograph's reductions went
+  from 0.86 s to 0.44, and from 1.83 s to 0.98 with both readers on. The small
+  picture is not bit for bit what it was, and `files.DerivedGeneration` was
+  left alone on purpose -- the ones already made are the same picture.
+
   **Newest first, photographs before films**, by `sort_at`, the column the
   gallery already pages on: what somebody opens is the roll that just arrived.
   And a file that has just been written gets its picture there and then, out

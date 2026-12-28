@@ -337,7 +337,7 @@ func (t *Service) decode(ctx context.Context, f db.File, body io.ReadSeeker, siz
 	// straight to 96 produces, which costs nothing: it is the same picture at
 	// the same size, and the alternative is a second 4K decode to save a
 	// resize.
-	return decoded{src: frame, name: f.Path}, nil
+	return newDecoded(frame, f.Path, 0), nil
 }
 
 // guarded runs fn with a panic in it turned into an error that is says, about
@@ -626,12 +626,41 @@ type decoded struct {
 	// rotation is the EXIF turn Go's decoder does not apply, and zero for a
 	// frame ffmpeg has already straightened.
 	rotation int
+	// reduced is each size already made, before it is turned (#668): a pass
+	// asks for 300 twice, once to write and once for the semantic reader, and
+	// every reduction from the source walks all of its pixels. Whoever is
+	// handed one only reads it. Not for two goroutines at once.
+	reduced map[thumbSize]image.Image
+}
+
+func newDecoded(src image.Image, name string, rotation int) decoded {
+	return decoded{src: src, name: name, rotation: rotation, reduced: map[thumbSize]image.Image{}}
 }
 
 // picture is the picture fitted in a box of size and turned the right way up,
 // which is a thumbnail before it is written as one.
 func (d decoded) picture(size thumbSize) image.Image {
-	return orient(reduce(d.src, int(size)), d.rotation)
+	return orient(d.fitted(size), d.rotation)
+}
+
+// fitted is the picture in a box of size, made once.
+//
+// The small one is reduced from the medium one and never from the source,
+// whichever was asked for first, so its pixels do not depend on what else the
+// pass wanted: twelve megapixels walked once less, for a 96-pixel picture
+// that differs from the direct one by nothing an eye finds. The ones written
+// before this are not made again for it.
+func (d decoded) fitted(size thumbSize) image.Image {
+	if pic, ok := d.reduced[size]; ok {
+		return pic
+	}
+	from := d.src
+	if size == thumbSmall {
+		from = d.fitted(thumbMedium)
+	}
+	pic := reduce(from, int(size))
+	d.reduced[size] = pic
+	return pic
 }
 
 // at fits the picture in a box of size and writes the JPEG.
@@ -654,7 +683,7 @@ func decodeInGo(r io.ReadSeeker, name string) (decoded, error) {
 	if err != nil {
 		return decoded{}, fmt.Errorf("%w: decoding %q: %w", ErrNoThumbnail, name, err)
 	}
-	return decoded{src: src, name: name, rotation: rotation}, nil
+	return newDecoded(src, name, rotation), nil
 }
 
 // decodedCost is about how many bytes decoding r would allocate, read off its
