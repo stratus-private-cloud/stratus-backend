@@ -736,14 +736,19 @@ const (
 
 // Albums implements db.Repo.
 func (r *repo) Albums(ctx context.Context, owner, artist string) ([]db.Album, error) {
-	// The artist is matched or ignored by the same clause, so one query serves
-	// both a listing of the whole library and of one artist.
-	const query = albumSelect + `
-		WHERE f.owner_id = ? AND m.kind = ? AND m.album <> ''
-		  AND (? = '' OR m.album_artist = ?)` + albumGroup + `
-		ORDER BY m.album_artist, m.album`
+	// Two statements and not one clause that matches or ignores the artist, in
+	// SQLite's shape (#666). This planner saw through the OR it replaced, so
+	// nothing moved here; it is two statements so the three read alike.
+	query := albumSelect + `
+		WHERE f.owner_id = ? AND m.kind = ? AND m.album <> ''`
+	args := []any{owner, string(db.KindAudio)}
+	if artist != "" {
+		query += ` AND m.album_artist = ?`
+		args = append(args, artist)
+	}
+	query += albumGroup + ` ORDER BY m.album_artist, m.album`
 
-	out, err := sqlutil.Collect(ctx, r.q, scanAlbum, query, owner, string(db.KindAudio), artist, artist)
+	out, err := sqlutil.Collect(ctx, r.q, scanAlbum, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list albums: %w", mapErr(err))
 	}

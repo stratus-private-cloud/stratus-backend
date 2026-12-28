@@ -1587,6 +1587,16 @@ it:
   The other two engines carry an empty 0019, since the drivers count their
   migrations together.
 
+  **One artist's albums are a statement of their own** (#666). `Albums`
+  matched or ignored the artist with `(? = '' OR m.album_artist = ?)`, and
+  behind that OR SQLite does not use `media_kind_artist_album`: 15 ms on
+  fifty thousand tracks, 0.24 ms as a plain equality. PostgreSQL and MySQL
+  saw through it, about a millisecond either way, and are written the same
+  so the three read alike. **A genre got an index on MySQL alone**
+  (migration 0020): a page of one genre's tracks went from 144 ms to 21
+  there, and from 30 to 15 on the other two, which was not worth an index
+  every `PutMedia` writes. `Genres` did not move on any of them.
+
   **The join is a `CROSS JOIN`, and that is not style.** Written as a plain
   join, the planner drives from `files` in path order and probes the index per
   row: 3.9 seconds for a term that matches nothing. Pinned the other way round

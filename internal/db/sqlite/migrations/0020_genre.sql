@@ -1,0 +1,5 @@
+-- Nothing to do here: 0020 is an index on the genre for MySQL (#666). It was
+-- tried on this engine and bought too little to be written by every PutMedia:
+-- fifty tracks of a genre at random went from 30 ms to 15 on fifty thousand,
+-- and in path order and Genres did not move.
+-- The file exists because the three drivers count their migrations together.
