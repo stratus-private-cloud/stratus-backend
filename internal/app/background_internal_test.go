@@ -549,3 +549,38 @@ func TestPlacesAreNamedOncePerGeneration(t *testing.T) {
 		t.Errorf("a second start wrote again: %d rows", got)
 	}
 }
+
+// TestTheSweepSaysAFileHasNoBytes is #685: a row over a blob that is gone
+// reaches the status page from the pass that found it.
+func TestTheSweepSaysAFileHasNoBytes(t *testing.T) {
+	t.Parallel()
+	blobs, meta := filestest.Backends(t)
+	service := files.New(blobs, meta)
+	for _, name := range []string{"kept.txt", "lost.txt"} {
+		if _, err := service.Write(t.Context(), "edu", name, strings.NewReader(name), int64(len(name)), "text/plain"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lost, err := service.Stat(t.Context(), "edu", "lost.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = blobs.Delete(t.Context(), lost.BlobKey); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(web.Sweep{At: time.Now().Add(-48 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = meta.PutSetting(t.Context(), sweepSetting, string(raw), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	a := New(config.Config{Values: config.Values{GCInterval: 24 * time.Hour, GCGrace: time.Hour}}, "test", "2026-01-01T09:30:00Z")
+	if !a.sweepIfDue(t.Context(), Deps{Storage: blobs, Database: meta, Files: service}) {
+		t.Fatal("the pass stopped with a context that is alive")
+	}
+	if got := a.lastSweep(); got.Missing != 1 || got.Err != "" {
+		t.Errorf("the last sweep is %+v, want one file with no bytes and no failure", got)
+	}
+}

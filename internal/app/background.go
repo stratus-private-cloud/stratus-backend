@@ -551,7 +551,15 @@ func (a *App) sweep(ctx context.Context, deps Deps, v config.Values) (web.Sweep,
 		return swept, false
 	}
 
-	switch done, err := service.Collect(ctx, v.GCGrace); {
+	done, err := service.Collect(ctx, v.GCGrace)
+	if done.Missing > 0 {
+		// The one thing a sweep finds that nothing puts right (#685): an
+		// error, so that it is heard before somebody opens the file.
+		swept.Missing = done.Missing
+		slog.Error("files whose bytes are not in the store",
+			"count", done.Missing, "paths", done.MissingPaths)
+	}
+	switch {
 	case errors.Is(err, context.Canceled):
 		return swept, false
 	case errors.Is(err, files.ErrEmptyIndex):

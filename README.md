@@ -611,6 +611,14 @@ buys is time to fix it.
 Thumbnails and other generated files are still destroyed on the spot, because
 they can be made again.
 
+**And it says when a file has no bytes**: the same pass knows every blob a
+file names and every blob the store holds, so a file whose blob is not there
+is counted on the status page, under "Last sweep", and named in the log as an
+error -- twenty paths a pass and the count of the rest. It reports and
+repairs nothing: the bytes are gone, and what is left to do is restore them
+from a backup of the store or delete the file. Without it the first sign was
+a `500` on the day somebody opened the photograph.
+
 Three rules make it safe rather than dangerous:
 
 - **A grace period.** A blob with no row may be a write still in flight, so

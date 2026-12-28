@@ -353,6 +353,22 @@ func heldKeys(t *testing.T, s db.Repo) {
 		t.Errorf("HeldKeys of nothing = %q, %v", none, err)
 	}
 
+	holding, holdErr := s.FilesHolding(t.Context(), []string{"blobs/live", "blobs/gone", "blobs/theirs", "blobs/nowhere"})
+	if holdErr != nil {
+		t.Fatalf("FilesHolding: %v", holdErr)
+	}
+	paths := make([]string, 0, len(holding))
+	for _, f := range holding {
+		paths = append(paths, f.OwnerID+":"+f.Path+"="+f.BlobKey)
+	}
+	slices.Sort(paths)
+	if want := []string{owner + ":live.jpg=blobs/live", "someone-else:theirs.jpg=blobs/theirs"}; !slices.Equal(paths, want) {
+		t.Errorf("FilesHolding = %q, want %q", paths, want)
+	}
+	if none, noneErr := s.FilesHolding(t.Context(), nil); noneErr != nil || len(none) != 0 {
+		t.Errorf("FilesHolding of nothing = %v, %v", none, noneErr)
+	}
+
 	inTrash, trashErr := s.HeldInTrash(t.Context(), []string{"blobs/live", "blobs/gone", "blobs/nowhere"})
 	if trashErr != nil {
 		t.Fatalf("HeldInTrash: %v", trashErr)

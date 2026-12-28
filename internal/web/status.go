@@ -316,6 +316,7 @@ func (h *handler) systemOf() *systemView {
 type sweepView struct {
 	At, Freed                              string
 	Emptied, Deleted, Unaccounted, Uploads int
+	Missing                                int
 	Err                                    string
 	// Pending is an install that has not swept yet, which is its first day:
 	// said, rather than a row that is simply missing.
@@ -338,6 +339,7 @@ func (h *handler) sweepOf() *sweepView {
 		Deleted:     s.Deleted,
 		Unaccounted: s.Unaccounted,
 		Uploads:     s.Uploads,
+		Missing:     s.Missing,
 		Err:         s.Err,
 	}
 }
