@@ -28,6 +28,25 @@ import (
 // and a picture that takes half a minute to appear has already failed.
 const thumbTimeout = 30 * time.Second
 
+// aheadTimeout is the same bound where nobody is looking: the pass that makes
+// pictures ahead. On one shared CPU a phone's film did not fit in thirty
+// seconds, was killed, and was tried again every hour for ever (#612).
+const aheadTimeout = 2 * time.Minute
+
+type unwatchedKey struct{}
+
+// unwatched marks a decode nobody is waiting on.
+func unwatched(ctx context.Context) context.Context {
+	return context.WithValue(ctx, unwatchedKey{}, true)
+}
+
+func decodeTimeout(ctx context.Context) time.Duration {
+	if ctx.Value(unwatchedKey{}) != nil {
+		return aheadTimeout
+	}
+	return thumbTimeout
+}
+
 // maxFrameBytes bounds what will be read back. The largest size on the ladder
 // is 1200 pixels, so a frame is at most 1200x1200x4 -- about 5.8 MB -- and this
 // is the room around that. A scale filter that came back with something else is
@@ -42,10 +61,10 @@ const maxFrameBytes = 64 << 20
 const videoFrameAt = time.Second
 
 // framesConsidered is how many frames the thumbnail filter weighs before it
-// picks one, which at ordinary frame rates is about four media.Seconds of film. More
-// would survive a longer fade-in and cost more decoding for every video in the
-// library.
-const framesConsidered = 100
+// picks one. They are keyframes, of which a phone writes one a second, so it
+// is about five seconds of film: more would survive a longer fade-in and cost
+// more decoding for every video in the library.
+const framesConsidered = 5
 
 // decodeScaled runs ffmpeg over a local file and returns one frame, already
 // reduced so that its longest side is at most px.
@@ -54,11 +73,11 @@ const framesConsidered = 100
 // tools seek, and an MP4 whose moov atom sits at the end cannot be read from a
 // stream at all.
 func decodeScaled(ctx context.Context, ffmpeg, path string, px int, video bool) (image.Image, error) {
-	ctx, cancel := context.WithTimeout(ctx, thumbTimeout)
+	ctx, cancel := context.WithTimeout(ctx, decodeTimeout(ctx))
 	defer cancel()
 
 	if video {
-		frame, err := runFFmpeg(ctx, ffmpeg, path, px, videoFrameAt)
+		frame, err := runFFmpeg(ctx, ffmpeg, path, px, videoFrameAt, true)
 		if err == nil {
 			return frame, nil
 		}
@@ -69,13 +88,13 @@ func decodeScaled(ctx context.Context, ffmpeg, path string, px int, video bool) 
 			return nil, err
 		}
 	}
-	return runFFmpeg(ctx, ffmpeg, path, px, 0)
+	return runFFmpeg(ctx, ffmpeg, path, px, 0, video)
 }
 
 // runFFmpeg is one invocation, and the whole of what this project asks the
 // binary to do.
-func runFFmpeg(ctx context.Context, ffmpeg, path string, px int, at time.Duration) (image.Image, error) {
-	args := make([]string, 0, 14)
+func runFFmpeg(ctx context.Context, ffmpeg, path string, px int, at time.Duration, video bool) (image.Image, error) {
+	args := make([]string, 0, 16)
 	if at > 0 {
 		// Before -i, which is the seek that jumps rather than the one that
 		// decodes everything on the way.
@@ -90,6 +109,16 @@ func runFFmpeg(ctx context.Context, ffmpeg, path string, px int, at time.Duratio
 		// the default threads, 66 MB with one, and no slower on the single
 		// core it runs on -- thumbnails are parallel already (slots.go).
 		"-threads", "1",
+	)
+	if video {
+		// Keyframes alone. The filter below used to weigh a hundred frames in
+		// a row, each of them decoded, and a hundred of a phone's 4K HEVC is
+		// more than one shared CPU does in the time allowed (#612). A keyframe
+		// decodes by itself, so the same seconds of film are a twentieth of
+		// the work.
+		args = append(args, "-skip_frame", "nokey")
+	}
+	args = append(args,
 		"-i", path,
 		"-frames:v", "1",
 		// The width is exactly what was asked for and the height follows the
@@ -105,10 +134,10 @@ func runFFmpeg(ctx context.Context, ffmpeg, path string, px int, at time.Duratio
 		// average zero brightness, and this picks one at 125 out of 255.
 		//
 		// **scale before thumbnail, never after**: the filter holds every frame
-		// it weighs, so ahead of the scale it held a hundred of them at full
+		// it weighs, so ahead of the scale it held every one of them at full
 		// size -- 432 MB for fifteen media.Seconds of 1080p HEVC Main 10, which is
 		// what took the demo instance down, and a 4K phone recording would do
-		// the same to a Raspberry Pi. Behind it, the hundred are thumbnails.
+		// the same to a Raspberry Pi. Behind it, they are thumbnails.
 		// The choice barely moves, since the filter compares colour histograms
 		// and a histogram survives being reduced.
 		"-vf", "scale="+strconv.Itoa(px)+":-1,thumbnail="+strconv.Itoa(framesConsidered),

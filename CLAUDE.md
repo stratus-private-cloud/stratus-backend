@@ -2605,6 +2605,17 @@ Restraint here is principle 3, not laziness:
   no slower on one core, and the pick on the black-opening film is 127 rather
   than 125: the filter compares histograms, which reducing barely moves.
 
+  **The frames it weighs are keyframes, five of them** (#612). A hundred in
+  a row, each decoded, is what the two paragraphs above describe, and a
+  hundred of a phone's 4K HEVC did not fit in thirty seconds of one shared
+  CPU: ffmpeg was killed, a kill is `ErrUnreachable`, and the file was tried
+  again every hour for ever. `-skip_frame nokey` decodes the ones that stand
+  alone -- a phone writes one a second, so it is the same seconds of film --
+  and twelve seconds of 4K HEVC on one CPU went from 5.5 s to 0.5 s. The
+  pass ahead is also given two minutes where a page is given thirty seconds,
+  since nobody is waiting. A film that still does not fit is still retried
+  hourly.
+
   What that costs is a duration AVI, WMV and MPEG-TS will not have. It is the
   right trade and it was measured: those three state no duration at all, so
   ffprobe derives one from what it can reach and a partial file answers 7.5
