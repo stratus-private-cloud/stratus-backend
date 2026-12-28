@@ -145,9 +145,9 @@ func (r *repo) DeleteCalendarObject(ctx context.Context, calendarID int64, name 
 
 // CalendarChanges implements db.Calendars.
 func (r *repo) CalendarChanges(ctx context.Context, calendarID, since int64) ([]db.CalendarChange, error) {
-	const query = `SELECT name, sync_token, FALSE FROM calendar_objects WHERE calendar_id = $1 AND sync_token > $2
+	const query = `SELECT name, sync_token, FALSE, etag, changed_at FROM calendar_objects WHERE calendar_id = $1 AND sync_token > $2
 		UNION ALL
-		SELECT name, sync_token, TRUE FROM calendar_tombstones WHERE calendar_id = $3 AND sync_token > $4
+		SELECT name, sync_token, TRUE, '', deleted_at FROM calendar_tombstones WHERE calendar_id = $3 AND sync_token > $4
 		ORDER BY 2`
 
 	out, err := sqlutil.Collect(ctx, r.q, scanCalendarChange, query, calendarID, since, calendarID, since)
@@ -205,5 +205,5 @@ func scanCalendarObject(rows *sql.Rows) (db.CalendarObject, error) {
 }
 
 func scanCalendarChange(rows *sql.Rows) (db.CalendarChange, error) {
-	return sqlutil.ScanCalendarChange(rows)
+	return sqlutil.ScanCalendarChange(rows, times)
 }

@@ -87,6 +87,11 @@ type CalendarChange struct {
 	Name      string
 	SyncToken int64
 	Deleted   bool
+	// ETag and Changed are the object's as it stands, and empty for a
+	// deletion: what a sync answers with, so that it reads no object to say
+	// which ones to fetch (#667).
+	ETag    string
+	Changed time.Time
 }
 
 // Calendars is the repository for calendars. Writes to an object are several

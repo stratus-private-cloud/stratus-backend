@@ -2,7 +2,6 @@ package dbtest
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -267,11 +266,11 @@ func contactChanges(t *testing.T, s db.Repo) {
 		t.Fatalf("ContactChanges: %v", err)
 	}
 	want := []db.ContactChange{
-		{Name: "b.vcf", SyncToken: 2},
+		{Name: "b.vcf", SyncToken: 2, ETag: `"b"`, Changed: calendarAt},
 		{Name: "a.vcf", SyncToken: 3, Deleted: true},
-		{Name: "c.vcf", SyncToken: 4},
+		{Name: "c.vcf", SyncToken: 4, ETag: `"c"`, Changed: calendarAt},
 	}
-	if !slices.Equal(got, want) {
+	if !sameChanges(got, want) {
 		t.Errorf("ContactChanges(0) = %+v, want %+v", got, want)
 	}
 
@@ -281,8 +280,8 @@ func contactChanges(t *testing.T, s db.Repo) {
 	if err != nil {
 		t.Fatalf("ContactChanges: %v", err)
 	}
-	want = []db.ContactChange{{Name: "c.vcf", SyncToken: 4}, {Name: "a.vcf", SyncToken: again.SyncToken}}
-	if !slices.Equal(got, want) {
+	want = []db.ContactChange{{Name: "c.vcf", SyncToken: 4, ETag: `"c"`, Changed: calendarAt}, {Name: "a.vcf", SyncToken: again.SyncToken, ETag: `"a"`, Changed: calendarAt}}
+	if !sameChanges(got, want) {
 		t.Errorf("ContactChanges(2) = %+v, want %+v", got, want)
 	}
 }
@@ -319,7 +318,7 @@ func contactPrune(t *testing.T, s db.Repo) {
 		t.Fatalf("ContactChanges: %v", err)
 	}
 	want := []db.ContactChange{{Name: "new.vcf", SyncToken: 6, Deleted: true}}
-	if !slices.Equal(got, want) {
+	if !sameChanges(got, want) {
 		t.Errorf("ContactChanges = %+v, want %+v", got, want)
 	}
 }

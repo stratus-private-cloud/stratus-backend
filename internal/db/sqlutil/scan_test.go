@@ -246,7 +246,7 @@ func TestTheSmallerScanners(t *testing.T) {
 	if err != nil || co.UID != "uid" || co.SyncToken != 9 || !co.Changed.Equal(when) {
 		t.Errorf("ScanCalendarObject = %+v, %v", co, err)
 	}
-	ch, err := sqlutil.ScanCalendarChange(row{"a.ics", int64(9), true})
+	ch, err := sqlutil.ScanCalendarChange(row{"a.ics", int64(9), true, "", when}, codec)
 	if err != nil || ch != (db.CalendarChange{Name: "a.ics", SyncToken: 9, Deleted: true}) {
 		t.Errorf("ScanCalendarChange = %+v, %v", ch, err)
 	}
@@ -284,7 +284,7 @@ func TestTheSmallerScanners(t *testing.T) {
 		"media":     func() error { _, err := sqlutil.ScanMedia(refusing{}, codec); return err },
 		"calendar":  func() error { _, err := sqlutil.ScanCalendar(refusing{}, codec); return err },
 		"object":    func() error { _, err := sqlutil.ScanCalendarObject(refusing{}, codec); return err },
-		"change":    func() error { _, err := sqlutil.ScanCalendarChange(refusing{}); return err },
+		"change":    func() error { _, err := sqlutil.ScanCalendarChange(refusing{}, codec); return err },
 	} {
 		if err := scan(); err == nil || !strings.Contains(err.Error(), "on fire") {
 			t.Errorf("%s: a scan that failed was not reported: %v", name, err)

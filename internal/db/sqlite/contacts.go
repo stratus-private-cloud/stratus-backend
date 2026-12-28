@@ -144,9 +144,9 @@ func (r *repo) DeleteContact(ctx context.Context, addressBookID int64, name stri
 
 // ContactChanges implements db.Contacts.
 func (r *repo) ContactChanges(ctx context.Context, addressBookID, since int64) ([]db.ContactChange, error) {
-	const query = `SELECT name, sync_token, 0 FROM contacts WHERE address_book_id = ? AND sync_token > ?
+	const query = `SELECT name, sync_token, 0, etag, changed_at FROM contacts WHERE address_book_id = ? AND sync_token > ?
 		UNION ALL
-		SELECT name, sync_token, 1 FROM contact_tombstones WHERE address_book_id = ? AND sync_token > ?
+		SELECT name, sync_token, 1, '', deleted_at FROM contact_tombstones WHERE address_book_id = ? AND sync_token > ?
 		ORDER BY 2`
 
 	out, err := sqlutil.Collect(ctx, r.q, scanCalendarChange, query, addressBookID, since, addressBookID, since)

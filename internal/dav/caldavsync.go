@@ -199,12 +199,10 @@ func (b *calendarBackend) serveSync(w http.ResponseWriter, r *http.Request, req 
 	}
 	return writeSyncFeed(w, syncFeed{
 		base: b.home(owner) + name + "/", changes: changes, token: syncToken(c.ID, c.SyncToken),
-		item: func(n string) (syncItem, error) {
+		dataName: propCalendarData, mime: ical.MIMEType,
+		data: func(n string) (string, error) {
 			o, err := b.cal.Object(ctx, owner, name, n)
-			if err != nil {
-				return syncItem{}, err
-			}
-			return syncItem{etag: o.ETag, data: o.Data, changed: o.Changed, dataName: propCalendarData, mime: ical.MIMEType}, nil
+			return o.Data, err
 		},
 	}, req.Prop, func(err error) error { return mapCalendarErr(ctx, err) })
 }
@@ -216,35 +214,60 @@ type syncFeed struct {
 	base    string
 	changes []db.CalendarChange
 	token   string
-	item    func(name string) (syncItem, error)
+	// dataName and mime are a member's text as a property and as a type:
+	// calendar-data and iCalendar, or address-data and vCard.
+	dataName xml.Name
+	mime     string
+	// data reads one member's text, which is the only thing about it the
+	// changes do not carry.
+	data func(name string) (string, error)
 }
 
 // syncItem is a member as a sync answer describes it.
 type syncItem struct {
 	etag, data string
 	changed    time.Time
-	// dataName and mime are the member's text as a property and as a type:
-	// calendar-data and iCalendar, or address-data and vCard.
-	dataName xml.Name
-	mime     string
+	dataName   xml.Name
+	mime       string
+}
+
+// wantsData says whether an answer needs the members' text: asked for as
+// itself or as its length. A client syncing asks for the ETags and fetches
+// what changed with a multiget, so reading each body here -- a vCard carries
+// its photograph -- was a query a member for nothing (#667).
+func (f syncFeed) wantsData(asked *namesOnly) bool {
+	if asked == nil {
+		return false
+	}
+	for _, n := range asked.Names {
+		if n.XMLName == f.dataName || n.XMLName == (xml.Name{Space: nsDAV, Local: "getcontentlength"}) {
+			return true
+		}
+	}
+	return false
 }
 
 // writeSyncFeed writes what changed, a deletion as a 404 each.
 func writeSyncFeed(w http.ResponseWriter, f syncFeed, asked *namesOnly, mapErr func(error) error) error {
 	ms := syncMultistatus{SyncToken: f.token}
+	wantsData := f.wantsData(asked)
 	for _, ch := range f.changes {
 		href := hrefOf(f.base + ch.Name)
 		if ch.Deleted {
 			ms.Responses = append(ms.Responses, syncResponse{Hrefs: []string{href}, Status: statusLine(http.StatusNotFound)})
 			continue
 		}
-		it, err := f.item(ch.Name)
-		if errors.Is(err, db.ErrNotFound) {
-			// Deleted between the two reads; the next sync says so.
-			continue
-		}
-		if err != nil {
-			return mapErr(err)
+		it := syncItem{etag: ch.ETag, changed: ch.Changed, dataName: f.dataName, mime: f.mime}
+		if wantsData {
+			data, err := f.data(ch.Name)
+			if errors.Is(err, db.ErrNotFound) {
+				// Deleted between the two reads; the next sync says so.
+				continue
+			}
+			if err != nil {
+				return mapErr(err)
+			}
+			it.data = data
 		}
 		ms.Responses = append(ms.Responses, itemResponse(href, it, asked))
 	}

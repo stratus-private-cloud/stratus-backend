@@ -131,12 +131,10 @@ func (b *contactsBackend) serveSync(w http.ResponseWriter, r *http.Request, req 
 	}
 	return writeSyncFeed(w, syncFeed{
 		base: b.home(owner) + book + "/", changes: changes, token: syncToken(ab.ID, ab.SyncToken),
-		item: func(n string) (syncItem, error) {
+		dataName: propAddressData, mime: vcard.MIMEType,
+		data: func(n string) (string, error) {
 			c, err := b.contacts.Contact(ctx, owner, book, n)
-			if err != nil {
-				return syncItem{}, err
-			}
-			return syncItem{etag: c.ETag, data: c.Data, changed: c.Changed, dataName: propAddressData, mime: vcard.MIMEType}, nil
+			return c.Data, err
 		},
 	}, req.Prop, func(err error) error { return mapContactsErr(ctx, err) })
 }

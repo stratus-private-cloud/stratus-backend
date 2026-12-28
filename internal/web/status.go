@@ -473,7 +473,7 @@ func (h *handler) collectionsOf(r *http.Request, user string) []collectionRow {
 			slog.WarnContext(ctx, "listing calendars for the status page", "err", err)
 		}
 		for _, c := range all {
-			objects, err := h.calendars.Objects(ctx, user, c.Name)
+			objects, err := h.eventsOf(ctx, user, c)
 			if err != nil {
 				slog.WarnContext(ctx, "counting a calendar for the status page", "calendar", c.Name, "err", err)
 				continue
@@ -481,9 +481,9 @@ func (h *handler) collectionsOf(r *http.Request, user string) []collectionRow {
 			counts := map[string]int{}
 			var last time.Time
 			for _, o := range objects {
-				counts[o.Component]++
-				if o.Changed.After(last) {
-					last = o.Changed
+				counts[o.component]++
+				if o.changed.After(last) {
+					last = o.changed
 				}
 			}
 			var what []string
@@ -507,15 +507,15 @@ func (h *handler) collectionsOf(r *http.Request, user string) []collectionRow {
 			slog.WarnContext(ctx, "listing address books for the status page", "err", err)
 		}
 		for _, b := range books {
-			list, err := h.contacts.Contacts(ctx, user, b.Name)
+			list, err := h.contactsOf(ctx, user, b)
 			if err != nil {
 				slog.WarnContext(ctx, "counting an address book for the status page", "book", b.Name, "err", err)
 				continue
 			}
 			var last time.Time
 			for _, c := range list {
-				if c.Changed.After(last) {
-					last = c.Changed
+				if c.changed.After(last) {
+					last = c.changed
 				}
 			}
 			row := collectionRow{Name: bookName(b), Href: addressBookHref(user, b.Name), Changed: changed(last)}

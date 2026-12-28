@@ -9,10 +9,8 @@ import (
 	"unicode"
 
 	"github.com/emersion/go-ical"
-	"github.com/emersion/go-vcard"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/calendar"
-	"github.com/stratus-private-cloud/stratus-backend/internal/contacts"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/faces"
 )
@@ -82,20 +80,13 @@ func (h *handler) findEvents(ctx context.Context, user, term string) []foundEven
 	zone := h.zone()
 	var out []foundEvent
 	for _, c := range all {
-		objects, err := h.calendars.Objects(ctx, user, c.Name)
+		events, err := h.eventsOf(ctx, user, c)
 		if err != nil {
 			slog.WarnContext(ctx, "reading a calendar for a search", "calendar", c.Name, "err", err)
 			continue
 		}
-		for _, o := range objects {
-			if o.Component != ical.CompEvent {
-				continue
-			}
-			cal, err := calendar.Decode(o)
-			if err != nil {
-				continue
-			}
-			ev := master(cal)
+		for _, o := range events {
+			ev := o.event
 			if ev == nil {
 				continue
 			}
@@ -104,7 +95,7 @@ func (h *handler) findEvents(ctx context.Context, user, term string) []foundEven
 				continue
 			}
 			row := foundEvent{
-				Href: eventHref(eventEditPrefix, c.Name, o.Name), Summary: text(ical.PropSummary),
+				Href: eventHref(eventEditPrefix, c.Name, o.name), Summary: text(ical.PropSummary),
 				Calendar: displayName(c), Repeats: repeats(ev) != "",
 			}
 			if row.Summary == "" {
@@ -167,30 +158,24 @@ func (h *handler) findContacts(ctx context.Context, user, term string) []foundCo
 	}
 	var out []foundContact
 	for _, b := range books {
-		list, err := h.contacts.Contacts(ctx, user, b.Name)
+		list, err := h.contactsOf(ctx, user, b)
 		if err != nil {
 			slog.WarnContext(ctx, "reading an address book for a search", "book", b.Name, "err", err)
 			continue
 		}
 		for _, c := range list {
-			card, err := contacts.Decode(c)
-			if err != nil {
+			if c.err != nil {
 				continue
 			}
-			name := card.PreferredValue(vcard.FieldFormattedName)
-			org := strings.Split(card.PreferredValue(vcard.FieldOrganization), ";")[0]
-			texts := []string{name, org, card.PreferredValue(vcard.FieldNote)}
-			for _, e := range card[vcard.FieldEmail] {
-				texts = append(texts, e.Value)
-			}
+			texts := append([]string{c.row.Name, c.company, c.row.Note}, c.row.Emails...)
 			if !matches(want, texts...) {
 				continue
 			}
-			detail := org
-			if email := card.PreferredValue(vcard.FieldEmail); email != "" {
-				detail = strings.TrimPrefix(strings.Join([]string{org, email}, " · "), " · ")
+			detail := c.company
+			if c.email != "" {
+				detail = strings.TrimPrefix(strings.Join([]string{c.company, c.email}, " · "), " · ")
 			}
-			out = append(out, foundContact{Href: contactHref(contactEditPrefix, b.Name, c.Name), Name: name, Detail: detail})
+			out = append(out, foundContact{Href: contactHref(contactEditPrefix, b.Name, c.name), Name: c.row.Name, Detail: detail})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b foundContact) int {
