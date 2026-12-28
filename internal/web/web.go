@@ -279,6 +279,9 @@ type handler struct {
 	// contacts is read for the address book pages, and nil when there are
 	// none.
 	contacts Contacts
+	// events and cards are what has been decoded of each collection.
+	events summaries[eventSummary]
+	cards  summaries[contactSummary]
 	// passkeys are nil when there are none to sign in with, owner who one
 	// signs in, and ceremonies the challenges handed out and not yet answered.
 	passkeys   db.Passkeys

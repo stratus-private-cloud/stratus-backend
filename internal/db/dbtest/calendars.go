@@ -63,6 +63,15 @@ func calendarEvent(uid string) string {
 		"\r\nDTSTAMP:20240901T200000Z\r\nDTSTART:20240902T090000Z\r\nSUMMARY:Standup\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 }
 
+// sameChanges compares two lists of changes, times as instants: a driver hands
+// one back in its own location.
+func sameChanges(got, want []db.CalendarChange) bool {
+	return slices.EqualFunc(got, want, func(a, b db.CalendarChange) bool {
+		return a.Name == b.Name && a.SyncToken == b.SyncToken && a.Deleted == b.Deleted &&
+			a.ETag == b.ETag && a.Changed.Equal(b.Changed)
+	})
+}
+
 func putObject(t *testing.T, s db.Repo, c db.Calendar, name, uid string) db.CalendarObject {
 	t.Helper()
 	o, err := s.PutCalendarObject(t.Context(), db.CalendarObject{
@@ -292,11 +301,11 @@ func calendarChanges(t *testing.T, s db.Repo) {
 		t.Fatalf("CalendarChanges: %v", err)
 	}
 	want := []db.CalendarChange{
-		{Name: "b.ics", SyncToken: 2},
+		{Name: "b.ics", SyncToken: 2, ETag: `"b"`, Changed: calendarAt},
 		{Name: "a.ics", SyncToken: 3, Deleted: true},
-		{Name: "c.ics", SyncToken: 4},
+		{Name: "c.ics", SyncToken: 4, ETag: `"c"`, Changed: calendarAt},
 	}
-	if !slices.Equal(got, want) {
+	if !sameChanges(got, want) {
 		t.Errorf("CalendarChanges(0) = %+v, want %+v", got, want)
 	}
 
@@ -304,7 +313,7 @@ func calendarChanges(t *testing.T, s db.Repo) {
 	if err != nil {
 		t.Fatalf("CalendarChanges: %v", err)
 	}
-	if !slices.Equal(got, want[1:]) {
+	if !sameChanges(got, want[1:]) {
 		t.Errorf("CalendarChanges(%d) = %+v, want %+v", a.SyncToken+1, got, want[1:])
 	}
 
@@ -329,8 +338,8 @@ func calendarChangesRevive(t *testing.T, s db.Repo) {
 	if err != nil {
 		t.Fatalf("CalendarChanges: %v", err)
 	}
-	want := []db.CalendarChange{{Name: "a.ics", SyncToken: again.SyncToken}}
-	if !slices.Equal(got, want) {
+	want := []db.CalendarChange{{Name: "a.ics", SyncToken: again.SyncToken, ETag: `"a"`, Changed: calendarAt}}
+	if !sameChanges(got, want) {
 		t.Errorf("CalendarChanges = %+v, want %+v", got, want)
 	}
 }
@@ -371,7 +380,7 @@ func calendarPrune(t *testing.T, s db.Repo) {
 		t.Fatalf("CalendarChanges: %v", err)
 	}
 	want := []db.CalendarChange{{Name: "new.ics", SyncToken: 6, Deleted: true}}
-	if !slices.Equal(got, want) {
+	if !sameChanges(got, want) {
 		t.Errorf("CalendarChanges = %+v, want %+v", got, want)
 	}
 

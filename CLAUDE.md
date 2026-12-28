@@ -904,6 +904,15 @@ Hard constraints, in the same spirit as the rest of the project:
   all, since every one was read to find the first. A repeating event is its
   master component, once.
 
+  **Decoded once per sync token, not once per request** (#667). The search,
+  the contacts list and `/status` each read and parsed every object -- and a
+  vCard carries its photograph, so a thousand contacts with one were 150 to
+  225 ms of decoding for a search for a filename. `summaries` keeps what the
+  pages show of a collection, without the vCard, beside the token it was
+  decoded at; every write to a collection moves its token, so a kept one is
+  right until the next. In memory (principle 6): a restart pays once. The
+  month page is not on it, since it expands recurrence over the whole object.
+
   **People are a third, the same way** (#526): everybody named at
   `/people/`, matched by name with the same words, shown above the rest and
   only when there is somebody -- faces are opt-in, and nobody unnamed, since
@@ -2387,7 +2396,13 @@ Restraint here is principle 3, not laziness:
   past that goes out as the library wrote it, without the three (#676). The XML
   types are redeclared because the library's are `internal/`, and a property
   keeps no attributes on the way through, since the only ones it has are the
-  namespace declarations the encoder writes again. A deletion is remembered
+  namespace declarations the encoder writes again. **The answer comes from the
+  changes query alone** (#667): it carries each member's ETag and date, and a
+  member is read only for a sync that asks for its text or its length -- a
+  client asks for ETags and fetches with a multiget, and each used to be read
+  first, a query a member. A thousand contacts: 184 ms to 23 on SQLite, 650
+  to 3 on PostgreSQL, 740 to 2.5 on MySQL; SQLite's is slower because the
+  ETag is stored after the vCard in the row. A deletion is remembered
   for `calendar.TombstoneRetention`, thirty days, pruned on the collector's
   tick; a token from before the oldest one left is `valid-sync-token`, which
   is a client's cue to list again.

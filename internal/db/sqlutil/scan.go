@@ -311,11 +311,15 @@ func ScanCalendarObject(s Scanner, t Times) (db.CalendarObject, error) {
 	return o, nil
 }
 
-// ScanCalendarChange reads a name, its token and whether it was deleted.
-func ScanCalendarChange(s Scanner) (db.CalendarChange, error) {
+// ScanCalendarChange reads a name, its token, whether it was deleted, and for
+// one that was not its validator and when it was written.
+func ScanCalendarChange(s Scanner, t Times) (db.CalendarChange, error) {
 	var c db.CalendarChange
-	if err := s.Scan(&c.Name, &c.SyncToken, &c.Deleted); err != nil {
+	if err := s.Scan(&c.Name, &c.SyncToken, &c.Deleted, &c.ETag, t.Dest(&c.Changed)); err != nil {
 		return db.CalendarChange{}, err
+	}
+	if c.Deleted {
+		c.Changed = time.Time{}
 	}
 	return c, nil
 }

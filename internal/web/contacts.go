@@ -90,7 +90,7 @@ func (h *handler) addressBook(w http.ResponseWriter, r *http.Request, user, name
 		h.fail(w, r, user, err)
 		return
 	}
-	list, err := h.contacts.Contacts(ctx, user, name)
+	list, err := h.contactsOf(ctx, user, b)
 	if err != nil {
 		h.fail(w, r, user, err)
 		return
@@ -98,13 +98,12 @@ func (h *handler) addressBook(w http.ResponseWriter, r *http.Request, user, name
 
 	rows := make([]contactRow, 0, len(list))
 	for _, c := range list {
-		card, err := contacts.Decode(c)
-		if err != nil {
-			h.fail(w, r, user, err)
+		if c.err != nil {
+			h.fail(w, r, user, c.err)
 			return
 		}
-		row := contactRowOf(card)
-		row.Edit = contactHref(contactEditPrefix, name, c.Name)
+		row := c.row
+		row.Edit = contactHref(contactEditPrefix, name, c.name)
 		rows = append(rows, row)
 	}
 	slices.SortStableFunc(rows, func(a, b contactRow) int {
