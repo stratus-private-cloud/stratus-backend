@@ -9,7 +9,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"os/exec"
+	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -180,6 +184,7 @@ func start(bin, model string) (*process, error) {
 	// Not a request's context: the process lives as long as its tower decides,
 	// and stop is what ends it.
 	cmd := exec.CommandContext(context.Background(), bin, model) //nolint:gosec // the helper found on PATH and the model's own file
+	cmd.Env = helperEnv(os.Environ(), runtime.GOMAXPROCS(0))
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
@@ -194,6 +199,24 @@ func start(bin, model string) (*process, error) {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	return &process{cmd: cmd, in: in, out: bufio.NewReader(out), stderr: stderr}, nil
+}
+
+// threadsEnv is how many threads the helper gives a model. It reads the
+// variable itself and takes one thread without it.
+const threadsEnv = "STRATUS_EMBED_THREADS"
+
+// helperEnv is the environment the helper starts in: this process's, with a
+// thread per CPU it may use unless somebody already said how many (#669).
+// Without it a first pass over a library ran on one core whatever the machine
+// had. GOMAXPROCS follows a container's limit, so the count is the one the
+// decoders are sized by, and one CPU is one thread as before.
+func helperEnv(env []string, cpus int) []string {
+	for _, kv := range env {
+		if strings.HasPrefix(kv, threadsEnv+"=") {
+			return env
+		}
+	}
+	return append(slices.Clip(env), threadsEnv+"="+strconv.Itoa(max(1, cpus)))
 }
 
 // answerError is the helper refusing an input, with the process still sound.
