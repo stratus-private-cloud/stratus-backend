@@ -3,6 +3,7 @@ package files_test
 import (
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -358,3 +359,98 @@ func TestCopyOneFile(t *testing.T) {
 		t.Errorf("the copy is %q", f.MIMEType)
 	}
 }
+
+// readsCounted is a store that copies by itself and counts who reads it.
+type readsCounted struct {
+	*disk.Store
+	gets int
+}
+
+func (r *readsCounted) Get(ctx context.Context, key string, rng storage.Range) (io.ReadCloser, storage.ObjectInfo, error) {
+	r.gets++
+	return r.Store.Get(ctx, key, rng)
+}
+
+// cannotCopy is a store whose copy refuses, as a filesystem with no links does.
+type cannotCopy struct {
+	*readsCounted
+	full bool
+}
+
+func (cannotCopy) Copy(context.Context, string, string) (storage.ObjectInfo, error) {
+	return storage.ObjectInfo{}, errors.ErrUnsupported
+}
+
+func (c cannotCopy) FreeSpace(ctx context.Context) (int64, error) {
+	if c.full {
+		return 1, nil
+	}
+	return c.Store.FreeSpace(ctx)
+}
+
+// TestACopyIsMadeByTheStoreWhenItCan is #670: the bytes of a copy used to be
+// read out of the store, hashed again and written back.
+func TestACopyIsMadeByTheStoreWhenItCan(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	onDisk, err := disk.New(filepath.Join(dir, "blobs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = onDisk.Close() })
+	meta, err := sqlite.New(t.Context(), filepath.Join(dir, "stratus.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = meta.Close() })
+	if merr := meta.Migrate(t.Context()); merr != nil {
+		t.Fatal(merr)
+	}
+	blobs := &readsCounted{Store: onDisk}
+	s := files.New(blobs, meta)
+	tree(t, s)
+	source, err := s.Stat(t.Context(), owner, "album/one.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A full store is no reason to refuse what takes no room.
+	full := files.New(&fullCopier{readsCounted: blobs}, meta)
+	if _, err = full.Copy(t.Context(), owner, "album", "backup", true); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	if blobs.gets != 0 {
+		t.Errorf("a copy the store can make read %d objects through the server", blobs.gets)
+	}
+	copied, err := s.Stat(t.Context(), owner, "backup/one.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.ETag != source.ETag || copied.Size != source.Size || copied.MIMEType != source.MIMEType || copied.BlobKey == source.BlobKey {
+		t.Errorf("the copy's row = %+v, want the source's validator, size and type under a key of its own (%+v)", copied, source)
+	}
+	if err = s.Remove(t.Context(), owner, "album"); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, s, "backup/raw/two.dng"); got != "two" {
+		t.Errorf("the copy after its source was deleted = %q", got)
+	}
+
+	// A store that cannot is read from as before, and asked for room first.
+	blobs.gets = 0
+	slow := files.New(cannotCopy{readsCounted: blobs}, meta)
+	if _, err = slow.Copy(t.Context(), owner, "backup", "again", true); err != nil {
+		t.Fatalf("Copy through the server: %v", err)
+	}
+	if blobs.gets != 2 || read(t, s, "again/one.jpg") != "one" {
+		t.Errorf("a store that cannot copy was read %d times, want once a file", blobs.gets)
+	}
+	cramped := files.New(cannotCopy{readsCounted: blobs, full: true}, meta)
+	if _, err = cramped.Copy(t.Context(), owner, "backup", "thrice", true); !errors.Is(err, files.ErrNoSpace) {
+		t.Errorf("Copy through the server onto a full store = %v, want ErrNoSpace", err)
+	}
+}
+
+type fullCopier struct{ *readsCounted }
+
+func (fullCopier) FreeSpace(context.Context) (int64, error) { return 1, nil }

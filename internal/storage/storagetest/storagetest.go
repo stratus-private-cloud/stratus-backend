@@ -49,6 +49,7 @@ func Run(t *testing.T, newStore func(t *testing.T) storage.Storage) {
 		{"objects above the multipart threshold round trip", multipartObject},
 		{"missing objects report ErrNotFound", missingObject},
 		{"delete is idempotent", deleteIdempotent},
+		{"a copy in the store is the same bytes and outlives its source", copyInStore},
 		{"free space is a number or Unlimited", freeSpace},
 		{"ranges", ranges},
 		{"invalid ranges are rejected", invalidRanges},
@@ -75,6 +76,38 @@ func Run(t *testing.T, newStore func(t *testing.T) storage.Storage) {
 			t.Parallel()
 			tc.fn(t, newStore(t))
 		})
+	}
+}
+
+// copyInStore is storage.Copier, for a backend that is one: what Copy made
+// is an object of its own, there after the source has gone (#670).
+func copyInStore(t *testing.T, s storage.Storage) {
+	copier, ok := s.(storage.Copier)
+	if !ok {
+		t.Skip("this backend does not copy by itself")
+	}
+	const from, to = "image/2024/06/01/SOURCE.jpg", "image/2024/06/02/COPY.jpg"
+	body := []byte("the bytes of a photograph")
+	put(t, s, from, body)
+
+	info, err := copier.Copy(t.Context(), from, to)
+	if err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	if info.Key != to || info.Size != int64(len(body)) {
+		t.Errorf("Copy = %+v, want %q of %d bytes", info, to, len(body))
+	}
+	if err := s.Delete(t.Context(), from); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if got := get(t, s, to, storage.All()); !bytes.Equal(got, body) {
+		t.Errorf("the copy after its source went = %q, want %q", got, body)
+	}
+	if _, err := copier.Copy(t.Context(), from, "image/2024/06/03/NOTHING.jpg"); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("Copy of what is not there = %v, want ErrNotFound", err)
+	}
+	if _, err := copier.Copy(t.Context(), to, "../outside"); !errors.Is(err, storage.ErrInvalidKey) {
+		t.Errorf("Copy to an invalid key = %v, want ErrInvalidKey", err)
 	}
 }
 

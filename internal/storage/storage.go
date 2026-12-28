@@ -61,6 +61,19 @@ type ObjectInfo struct {
 	ModTime time.Time
 }
 
+// Copier is a store that can copy an object without the bytes passing through
+// this process: CopyObject on S3, a hard link on disk (#670). Optional, as
+// db.Backuper is, and a caller that finds none reads and writes instead.
+//
+// A blob is never rewritten under its key, which is what makes sharing the
+// bytes behind two keys safe.
+type Copier interface {
+	// Copy makes to the object from is. An error wrapping errors.ErrUnsupported
+	// is this store unable to do it for this object -- too large for one
+	// request, a filesystem with no links -- and says nothing was written.
+	Copy(ctx context.Context, from, to string) (ObjectInfo, error)
+}
+
 // Storage is the blob seam. Implementations live in internal/storage/<driver>
 // and must pass the conformance suite in internal/storage/storagetest.
 //

@@ -126,6 +126,40 @@ func (s *Store) publish(from, key string) error {
 	return s.root.Rename(from, key)
 }
 
+// Copy implements storage.Copier with a hard link: the same bytes under a
+// second name, which costs no room until one of the two is deleted and then
+// frees none. A filesystem that has no links refuses, and so does anything
+// else that goes wrong short of a source that is not there: the caller's own
+// copy is what reports a real failure.
+func (s *Store) Copy(ctx context.Context, from, to string) (storage.ObjectInfo, error) {
+	for _, key := range []string{from, to} {
+		if err := storage.ValidateKey(key); err != nil {
+			return storage.ObjectInfo{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	if err := s.link(from, to); err != nil {
+		if isNotFound(err) {
+			return storage.ObjectInfo{}, mapErr(from, err)
+		}
+		return storage.ObjectInfo{}, fmt.Errorf("%w: link %q: %w", errors.ErrUnsupported, to, err)
+	}
+	return s.Stat(ctx, to)
+}
+
+func (s *Store) link(from, to string) error {
+	s.dirs.RLock()
+	defer s.dirs.RUnlock()
+	if dir := path.Dir(to); dir != "." {
+		if err := s.root.MkdirAll(dir, dirMode); err != nil {
+			return err
+		}
+	}
+	return s.root.Link(from, to)
+}
+
 // writeTemp drains r into a file under tmpDir and returns its name. The caller
 // renames it into place, which is what makes a Put atomic for readers.
 func (s *Store) writeTemp(r io.Reader, size int64) (string, error) {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
 // Copying a file, or a directory with everything under it.
@@ -69,10 +70,6 @@ func (s *Service) Copy(ctx context.Context, owner, from, to string, recursive bo
 	if err != nil {
 		return false, err
 	}
-	if rerr := s.roomFor(ctx, plan); rerr != nil {
-		return false, rerr
-	}
-
 	rows, err := s.writeCopies(ctx, owner, plan)
 	if err != nil {
 		return false, err
@@ -160,24 +157,72 @@ func (s *Service) roomFor(ctx context.Context, plan []copyStep) error {
 // none of them committed yet.
 func (s *Service) writeCopies(ctx context.Context, owner string, plan []copyStep) ([]db.File, error) {
 	rows := make([]db.File, 0, len(plan))
-	for _, step := range plan {
+	fail := func(err error) ([]db.File, error) {
+		for _, written := range rows {
+			if !written.IsDir {
+				_ = s.blobs.Delete(ctx, written.BlobKey)
+			}
+		}
+		return nil, err
+	}
+	// Asked once, before the first file that has to come through here: a
+	// copy the store makes itself is a link or somebody else's disk.
+	roomChecked := false
+	for i, step := range plan {
 		if step.source.IsDir {
 			rows = append(rows, db.File{OwnerID: owner, Path: step.path, IsDir: true})
 			continue
 		}
 
-		row, err := s.copyOne(ctx, owner, step)
+		row, copied, err := s.copyInStore(ctx, owner, step)
 		if err != nil {
-			for _, written := range rows {
-				if !written.IsDir {
-					_ = s.blobs.Delete(ctx, written.BlobKey)
+			return fail(err)
+		}
+		if !copied {
+			if !roomChecked {
+				if err = s.roomFor(ctx, plan[i:]); err != nil {
+					return fail(err)
 				}
+				roomChecked = true
 			}
-			return nil, err
+			if row, err = s.copyOne(ctx, owner, step); err != nil {
+				return fail(err)
+			}
 		}
 		rows = append(rows, row)
 	}
 	return rows, nil
+}
+
+// copyInStore has the store copy one file's blob, where it can (#670): the
+// bytes used to be read out, hashed again and written back, which on S3 is
+// a download and an upload of every one. What a row says of its bytes is
+// true of a copy of them, so the validator, the size and the type are the
+// source's. Not for a row with no validator -- an adopted one (#24) -- which
+// gets one by being read.
+func (s *Service) copyInStore(ctx context.Context, owner string, step copyStep) (db.File, bool, error) {
+	copier, ok := s.blobs.(storage.Copier)
+	if !ok || step.source.ETag == "" {
+		return db.File{}, false, nil
+	}
+	if err := db.ValidatePath(step.path); err != nil {
+		return db.File{}, false, err
+	}
+	// Filed by the name alone: reading the first bytes to do better would be
+	// the read this is here to save.
+	key := newBlobKey(step.path, "", s.now())
+	info, err := copier.Copy(ctx, step.source.BlobKey, key)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return db.File{}, false, nil
+	}
+	if err != nil {
+		return db.File{}, false, fmt.Errorf("copy %q: %w", step.source.Path, err)
+	}
+	return db.File{
+		OwnerID: owner, Path: step.path, BlobKey: key, Size: info.Size,
+		// Now, and not the store's date: a link carries the source's.
+		MTime: s.now(), ETag: step.source.ETag, MIMEType: step.source.MIMEType,
+	}, true, nil
 }
 
 // copyOne reads one file and writes its bytes under a key of their own.
