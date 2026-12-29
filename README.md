@@ -1286,6 +1286,14 @@ with everything else. For a film that needs hls.js to play here that button is
 turned off instead, because what it would hand over is the container the
 television refused in the first place.
 
+**The player opens on the film's thumbnail and shows the subtitles beside it.**
+A `.vtt` or `.srt` in the same folder with the film's own name — `film.srt`
+beside `film.mkv`, whatever the case — is offered as a subtitle track, SubRip
+converted to WebVTT as it is served and an old Windows-1252 file read as one.
+Not found: a name with a language in it (`film.es.srt`) and subtitles inside
+the container. A television the film is cast to gets no subtitles, and a
+track beside an HLS film in Safari has not been tried.
+
 **There is a search box in the bar at the top.** It finds a file or a folder by
 its **name** -- not its path, so a word in a folder finds the folder and not the
 thousand photographs under it -- a track by its title, an artist, an album, and

@@ -192,6 +192,12 @@ token its tests assert too:
   element points at is signed for a day** (#305), since a cast receiver sends
   no cookie; where that cannot be true `play.js` sets
   `disableRemotePlayback`. No cast button of our own.
+- **A film's poster is its thumbnail and its subtitles the file beside it**
+  (#689): `<stem>.vtt` or `.srt` by exact name (`files.Named`), served as
+  WebVTT at the film's own URL with `?subs`, because that is the one path the
+  film's signature names. SubRip is converted per request, 1 MiB at most, and
+  what is not UTF-8 is read as Windows-1252 from a table of our own. No
+  script. `TestSubtitlesBesideAFilmAreServedAsWebVTT`.
 - **A track is transcoded at its own URL** (#433): `?format=`, `maxBitRate`,
   `estimateContentLength`, decided by `stream.Decide`. What could be done and
   cannot right now is `503`, not the original.
