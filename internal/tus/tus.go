@@ -297,6 +297,10 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, "the upload is not at that offset", http.StatusConflict)
 	case errors.Is(err, db.ErrInvalidPath):
 		http.Error(w, "that is not a path this server will store", http.StatusBadRequest)
+	// WebDAV's status, on a surface that is not WebDAV: the lock is one of
+	// its, and 423 is what the app already reads off a PUT (#674).
+	case errors.Is(err, files.ErrLocked):
+		http.Error(w, "somebody holds a lock on that file", http.StatusLocked)
 	// The store's outage and not this server's fault (#609): a client retries
 	// a 503 that says when, and the request log has it at warn.
 	case errors.Is(err, storage.ErrUnavailable):

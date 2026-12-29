@@ -30,4 +30,5 @@ and moves as `STRATUS_SFTP` and `STRATUS_SFTP_PORT` change.
 - **One throttle for every way in**: `App.verifier` is shared with HTTP.
   Password only. Mode, owner and times are accepted and ignored, because
   clients fail an upload when told no.
-- WebDAV's locks are not consulted; the README says so.
+- A WebDAV lock is `files.ErrLocked` from the file layer and permission
+  denied here (#674).

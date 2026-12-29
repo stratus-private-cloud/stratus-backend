@@ -20,6 +20,7 @@ import (
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/auth"
 	"github.com/stratus-private-cloud/stratus-backend/internal/config"
+	"github.com/stratus-private-cloud/stratus-backend/internal/dav"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/mysql"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/postgres"
@@ -107,7 +108,8 @@ func (a *App) open(ctx context.Context) (deps Deps, err error) {
 	// the closure safe.
 	var indexer *media.Indexer
 	var content *semantic.Service
-	deps.Files = files.New(deps.Storage, deps.Database, files.WithWatcher(func(f db.File) {
+	deps.Locks = dav.NewLocks()
+	deps.Files = files.New(deps.Storage, deps.Database, files.WithLocks(deps.Locks), files.WithWatcher(func(f db.File) {
 		if indexer != nil {
 			indexer.Notice(f)
 		}

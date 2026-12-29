@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
@@ -36,6 +37,11 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, user string, err 
 		h.render(w, http.StatusConflict, pageError, view{
 			Title: "Not possible here", User: user,
 			Message: "Something is already in the way of that.",
+		})
+	case errors.Is(err, files.ErrLocked):
+		h.render(w, http.StatusLocked, pageError, view{
+			Title: "Locked", User: user,
+			Message: "Another program has that open and has asked that nothing else change it. Try again once it is closed.",
 		})
 	// The store's outage rather than this server's fault (#609).
 	case errors.Is(err, storage.ErrUnavailable):

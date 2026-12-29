@@ -1,10 +1,14 @@
 package sftp_test
 
 import (
+	"errors"
 	"io"
+	"os"
 	"testing"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
 	"github.com/stratus-private-cloud/stratus-backend/internal/storage"
 )
 
@@ -98,5 +102,29 @@ func TestStatVFSSaysHowMuchRoomThereIs(t *testing.T) {
 	}
 	if vfs.Namemax == 0 {
 		t.Errorf("Namemax = %d", vfs.Namemax)
+	}
+}
+
+// TestALockedFileIsRefused is #674 on this wire: permission denied, which is
+// the nearest thing SFTP has to somebody else's lock.
+func TestALockedFileIsRefused(t *testing.T) {
+	t.Parallel()
+	locks := filestest.LockedAt()
+	f := serve(t, files.WithLocks(locks))
+	c := f.client(t)
+	w, err := c.Create("/files/notes.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	locks.Set("notes.txt")
+	if err = c.Remove("/files/notes.txt"); !errors.Is(err, os.ErrPermission) {
+		t.Errorf("removing a locked file = %v, want permission denied", err)
+	}
+	if _, err = f.files.Stat(t.Context(), owner, "notes.txt"); err != nil {
+		t.Errorf("the locked file is gone: %v", err)
 	}
 }

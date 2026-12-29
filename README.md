@@ -283,6 +283,13 @@ under it, and the client that took it carries on working by submitting its
 token in the `If` header — where an `ETag` condition beside the token is
 checked too, so "only if the bytes are still these" means what it says.
 
+**A lock binds every way in, not WebDAV alone.** `LOCK` is WebDAV's method, so
+only a WebDAV client can take one or carry on under one, but what it holds is
+refused to the web UI (a `423` page), to a resumable upload (`423`, when it is
+created and again at its last byte), over SFTP and to the import folder, which
+leaves the file on disk and tries again on its next pass. Making a folder is
+the one write that does not ask.
+
 Three limits, because they are the kind a client discovers at the worst
 moment. **Locks live in the server's memory**, so restarting it forgets every
 one of them: a lock is a claim with a timeout measured in minutes, and a
@@ -544,8 +551,8 @@ What it does and does not do, because each of these is a surprise somewhere:
   tree keeps none of them, and refusing would fail uploads in clients that set
   the time afterwards. Every file says `0644` and every directory `0755`.
 - **No symbolic or hard links.**
-- **WebDAV locks are not seen.** A file Finder holds a lock on can still be
-  overwritten over SFTP; the locks live in the WebDAV half of the server.
+- **A WebDAV lock is honoured**: writing, renaming or removing a file Finder
+  holds a lock on is refused with "permission denied".
 - Only a password logs in. No public keys, no shell, no commands, no port
   forwarding.
 
