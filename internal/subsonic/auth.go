@@ -35,7 +35,8 @@ type Verifier interface {
 //
 // Credentials in a URL is the protocol's design, not a choice made here: they
 // land in access logs and in Referer headers, and the only mitigation the
-// specification offers is an extension no client is obliged to use.
+// specification offers is formPost, which no client is obliged to use. A
+// request that does arrives here with its form already on the query string.
 func (h *handler) authenticate(r *http.Request) (string, *apiError) {
 	q := r.URL.Query()
 	username, password := q.Get("u"), q.Get("p")

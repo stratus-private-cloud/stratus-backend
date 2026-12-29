@@ -1034,6 +1034,19 @@ every playlist and deleting it takes it out of all of them. An edit is all or
 nothing: a position that is not there, or a song that is not yours, changes
 nothing at all.
 
+**Where playback was left is kept**: `savePlayQueue` and `getPlayQueue`, so a
+client goes on from the track and the second another one stopped at, and
+`createBookmark`, `getBookmarks` and `deleteBookmark`. There is one queue, not
+one per client, and saving it with no songs clears it. A deleted track leaves
+the queue and takes its bookmark with it. The queue by index
+(`savePlayQueueByIndex`, the `indexBasedQueue` extension) is not answered and
+not advertised.
+
+**Parameters may travel in the body instead of the URL**: the `formPost`
+extension, advertised. A `POST` with a form of up to 1 MiB is the same call as
+a `GET` with those parameters, which keeps a password out of the address and
+out of every log on the way. Whether a client uses it is the client's choice.
+
 **The same playlists are `.m3u8` files at `/playlists/`**, a WebDAV mount of
 their own with the same credentials, so a player that has never heard of
 Subsonic -- VLC, foobar2000, anything that opens a playlist by URL -- can play
@@ -2247,8 +2260,8 @@ Working now:
 - OpenSubsonic: browsing by tag and by folder, search, the album lists a home
   screen is made of, and streaming -- over both of the protocol's
   authentication schemes and sharing that same limit, with cover art from
-  beside the music or out of the tags, and stars, ratings, plays and playlists
-  kept, and tracks transcoded on request. No client has been tried against it
+  beside the music or out of the tags, and stars, ratings, plays, playlists, the
+  play queue and bookmarks kept, and tracks transcoded on request. No client has been tried against it
   yet.
 - Music metadata from outside, opt-in: album identity and covers from
   MusicBrainz and the Cover Art Archive, lyrics from LRCLIB, fetched by a

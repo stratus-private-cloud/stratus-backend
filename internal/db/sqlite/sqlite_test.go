@@ -377,3 +377,8 @@ func TestFacesOnAClosedStore(t *testing.T) {
 	t.Parallel()
 	dbtest.FacesOnAClosedStore(t, newStore(t))
 }
+
+func TestResumeOnAClosedStore(t *testing.T) {
+	t.Parallel()
+	dbtest.ResumeOnAClosedStore(t, newStore(t))
+}

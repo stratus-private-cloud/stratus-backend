@@ -362,6 +362,7 @@ type Repo interface {
 	Finder
 	Annotations
 	Playlists
+	Resume
 	Captures
 	Uploads
 	Trash

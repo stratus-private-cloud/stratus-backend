@@ -201,6 +201,48 @@ func (b breaking) Delete(ctx context.Context, owner string, id int64) error {
 	return b.lists.Delete(ctx, owner, id)
 }
 
+func (b breaking) SaveQueue(ctx context.Context, q db.PlayQueue) error {
+	if err := b.err("SaveQueue"); err != nil {
+		return err
+	}
+	return b.lists.SaveQueue(ctx, q)
+}
+
+func (b breaking) PlayQueue(ctx context.Context) (db.PlayQueue, error) {
+	if err := b.err("PlayQueue"); err != nil {
+		return db.PlayQueue{}, err
+	}
+	return b.music.PlayQueue(ctx)
+}
+
+func (b breaking) PlayQueueTracks(ctx context.Context) ([]db.Track, error) {
+	if err := b.err("PlayQueueTracks"); err != nil {
+		return nil, err
+	}
+	return b.music.PlayQueueTracks(ctx)
+}
+
+func (b breaking) PutBookmark(ctx context.Context, bm db.Bookmark) error {
+	if err := b.err("PutBookmark"); err != nil {
+		return err
+	}
+	return b.music.PutBookmark(ctx, bm)
+}
+
+func (b breaking) DeleteBookmark(ctx context.Context, fileID int64) error {
+	if err := b.err("DeleteBookmark"); err != nil {
+		return err
+	}
+	return b.music.DeleteBookmark(ctx, fileID)
+}
+
+func (b breaking) Bookmarks(ctx context.Context) ([]db.Bookmark, error) {
+	if err := b.err("Bookmarks"); err != nil {
+		return nil, err
+	}
+	return b.music.Bookmarks(ctx)
+}
+
 func (b breaking) Stat(ctx context.Context, owner, path string) (db.File, error) {
 	if err := b.err("Stat"); err != nil {
 		return db.File{}, err
@@ -320,6 +362,16 @@ func TestABrokenBackendIsNotANotFound(t *testing.T) {
 		{name: "replacing a playlist", call: "Replace", method: "createPlaylist", extra: []string{"playlistId", "pl-1"}},
 		{name: "editing a playlist", call: "Update", method: "updatePlaylist", extra: []string{"playlistId", "pl-1"}},
 		{name: "deleting a playlist", call: "Delete", method: "deletePlaylist", extra: []string{"id", "pl-1"}},
+		{name: "saving the play queue", call: "SaveQueue", method: "savePlayQueue", id: theTrack},
+		{name: "reading the play queue", call: "PlayQueue", method: "getPlayQueue"},
+		{name: "listing the play queue", call: "PlayQueueTracks", method: "getPlayQueue"},
+		{name: "reading the stars of the play queue", call: "AnnotationsOf", method: "getPlayQueue"},
+		{name: "listing bookmarks", call: "Bookmarks", method: "getBookmarks"},
+		{name: "reading a bookmarked track", call: "TrackByFile", method: "getBookmarks"},
+		{name: "reading the stars of the bookmarks", call: "AnnotationsOf", method: "getBookmarks"},
+		{name: "finding the track to bookmark", call: "TrackByFile", method: "createBookmark", id: theTrack, extra: []string{"position", "1"}},
+		{name: "bookmarking", call: "PutBookmark", method: "createBookmark", id: theTrack, extra: []string{"position", "1"}},
+		{name: "deleting a bookmark", call: "DeleteBookmark", method: "deleteBookmark", id: theTrack},
 		{name: "finding the track to scrobble", call: "TrackByFile", method: "scrobble", id: theTrack},
 		{
 			name: "finding the folder a cover is in", call: "Tracks",
@@ -360,6 +412,14 @@ func TestABrokenBackendIsNotANotFound(t *testing.T) {
 			}
 			// And a playlist, pl-1, holding the track.
 			if _, err := music.New(l.meta).Create(t.Context(), username, "Mix", []int64{track.ID}); err != nil {
+				t.Fatal(err)
+			}
+
+			// And a queue and a bookmark, both on the track.
+			if err := music.New(l.meta).SaveQueue(t.Context(), db.PlayQueue{FileIDs: []int64{track.ID}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := l.meta.PutBookmark(t.Context(), db.Bookmark{FileID: track.ID, Created: time.Now(), Changed: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
 

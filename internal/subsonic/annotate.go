@@ -15,6 +15,12 @@ import (
 type Library interface {
 	db.Music
 	db.Annotations
+	// The queue is written through Playlists, which has the transaction.
+	PlayQueue(ctx context.Context) (db.PlayQueue, error)
+	PlayQueueTracks(ctx context.Context) ([]db.Track, error)
+	PutBookmark(ctx context.Context, b db.Bookmark) error
+	DeleteBookmark(ctx context.Context, fileID int64) error
+	Bookmarks(ctx context.Context) ([]db.Bookmark, error)
 	// What outside sources said (#217), read here and never written: the
 	// pass that fills these rows is internal/lookup's.
 	LyricsOf(ctx context.Context, fileIDs []int64) (map[int64]db.Lyrics, error)

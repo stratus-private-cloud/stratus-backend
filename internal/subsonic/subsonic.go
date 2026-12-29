@@ -112,6 +112,13 @@ func Handler(prefix, serverVersion string, v Verifier, lib Library, tree Tree, l
 	mux.HandleFunc("GET /updatePlaylist", h.authed(h.updatePlaylist))
 	mux.HandleFunc("GET /deletePlaylist", h.authed(h.deletePlaylist))
 
+	// Where playback was left: see resume.go.
+	mux.HandleFunc("GET /savePlayQueue", h.authed(h.savePlayQueue))
+	mux.HandleFunc("GET /getPlayQueue", h.authed(h.getPlayQueue))
+	mux.HandleFunc("GET /getBookmarks", h.authed(h.bookmarks))
+	mux.HandleFunc("GET /createBookmark", h.authed(h.createBookmark))
+	mux.HandleFunc("GET /deleteBookmark", h.authed(h.deleteBookmark))
+
 	// The bytes. Their errors are XML whatever f said, so they authenticate
 	// through their own wrapper.
 	mux.HandleFunc("GET /stream", h.authedBinary(h.stream))
@@ -135,7 +142,7 @@ func Handler(prefix, serverVersion string, v Verifier, lib Library, tree Tree, l
 	// features to enable, and a page they cannot parse tells them nothing.
 	mux.HandleFunc("/", h.unknown)
 
-	return http.StripPrefix(strings.TrimSuffix(prefix, "/"), trimView(mux))
+	return http.StripPrefix(strings.TrimSuffix(prefix, "/"), trimView(h.formPost(mux)))
 }
 
 // trimView makes /ping and /ping.view the same endpoint. The specification
@@ -228,7 +235,7 @@ func (h *handler) extensions(w http.ResponseWriter, r *http.Request) {
 	env := h.ok()
 	// songLyrics is always advertised: the endpoint answers from the rows,
 	// which with the setting off are empty -- an empty list, not an error.
-	list := []extension{{Name: "songLyrics", Versions: []int{1}}}
+	list := []extension{{Name: "formPost", Versions: []int{1}}, {Name: "songLyrics", Versions: []int{1}}}
 	if h.transcoder != nil {
 		list = append(list,
 			extension{Name: "transcodeOffset", Versions: []int{1}},

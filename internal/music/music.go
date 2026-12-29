@@ -192,6 +192,14 @@ func (s *Service) Delete(ctx context.Context, owner string, id int64) error {
 	return s.meta.DeletePlaylist(ctx, owner, id)
 }
 
+// SaveQueue replaces the play queue (#687), stamped now. The tracks are not
+// checked one by one as a playlist's are: a client saves its queue at every
+// change of track, and what is not audio is left out when it is read.
+func (s *Service) SaveQueue(ctx context.Context, q db.PlayQueue) error {
+	q.Changed = s.now()
+	return s.meta.Tx(ctx, func(r db.Repo) error { return r.SetPlayQueue(ctx, q) })
+}
+
 // checkTracks refuses a file that is not a track the owner has. A foreign key
 // would catch a file that is not there, and nothing else: not somebody else's
 // file, and not a photograph.

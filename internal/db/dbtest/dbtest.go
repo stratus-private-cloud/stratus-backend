@@ -69,6 +69,11 @@ func Run(t *testing.T, newStore func(t *testing.T) db.Store) {
 		RunPlaylists(t, func(t *testing.T) db.Repo { return newStore(t) })
 	})
 
+	t.Run("resume", func(t *testing.T) {
+		t.Parallel()
+		RunResume(t, newStore)
+	})
+
 	t.Run("photos", func(t *testing.T) {
 		t.Parallel()
 		RunPhotos(t, func(t *testing.T) db.Repo { return newStore(t) })
