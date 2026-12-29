@@ -1634,7 +1634,7 @@ hand a video to a Chromecast: the receiver fetches it itself and cannot send a
 password. One URL does both now, so there is no second address to pick.
 A client that already has the password can also derive one for itself without
 asking the server, which is how the mobile app hands a video to a Chromecast:
-the format is in `CLAUDE.md`.
+the format is in `internal/web/CLAUDE.md`.
 
 **Deleting puts it in the trash**, at `/trash/`, where it is kept for thirty
 days and then destroyed for good. Deleting a folder takes everything inside it,

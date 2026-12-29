@@ -5,7 +5,7 @@ Dockerfile
 compose.yaml
 Makefile
 README.md
-CLAUDE.md
+**/CLAUDE.md
 data/
 dist/
 *.db
