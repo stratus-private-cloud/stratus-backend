@@ -14,6 +14,7 @@ import (
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/media"
 	"github.com/stratus-private-cloud/stratus-backend/internal/media/stream"
+	"github.com/stratus-private-cloud/stratus-backend/internal/media/thumb"
 )
 
 // Films: a player page, and the HLS a film is remuxed into when the player,
@@ -41,6 +42,8 @@ const (
 	playParam = "play"
 	// hlsParam names the playlist or a segment.
 	hlsParam = "hls"
+	// subsParam asks for the subtitles found beside a film, as WebVTT (#689).
+	subsParam = "subs"
 	// formatParam, bitrateParam and estimateParam ask for a track transcoded,
 	// under the names OpenSubsonic's stream already gives them (#433).
 	formatParam   = "format"
@@ -99,6 +102,10 @@ type filmView struct {
 	// playlist offered ahead of it, signed the same way and empty when the
 	// film does not need one or cannot have one.
 	Direct, Source, HLS string
+	// Poster is the film's thumbnail, and empty when there is none to be
+	// had. Subtitles is the file beside it as WebVTT, and empty when there is
+	// no such file (#689). Both signed as Source is.
+	Poster, Subtitles string
 	// Delete asks to delete it and lands on back; empty on a share link,
 	// which reads and never writes.
 	Delete string
@@ -123,6 +130,8 @@ func (h *handler) file(w http.ResponseWriter, r *http.Request, user string, f db
 		h.download(w, r, user, f)
 	case q.Has(hlsParam):
 		h.hls(w, r, f, q.Get(hlsParam))
+	case q.Has(subsParam):
+		h.subtitles(w, r, user, f)
 	case q.Has(playParam):
 		h.play(w, r, user, f, shared(href(f.Path), token), shared(href(db.ParentOf(f.Path)), token))
 	default:
@@ -156,6 +165,12 @@ func (h *handler) play(w http.ResponseWriter, r *http.Request, user string, f db
 	film := &filmView{Direct: direct, Source: shared(href(f.Path), cast)}
 	if token == "" {
 		film.Delete = deleteFrom(f.Path, back, r.URL.RequestURI())
+	}
+	if thumb.CanThumbnail(f.Path, f.Size) && !h.statesOf(r.Context(), f.Path, []db.File{f})[f.ID].NoPicture {
+		film.Poster = shared(thumbURL(f, posterSize), cast)
+	}
+	if _, ok := h.subtitleOf(r.Context(), f); ok {
+		film.Subtitles = shared(href(f.Path)+"?"+subsParam, cast)
 	}
 
 	// A film the browser takes as it is needs nothing more; one it does not,
