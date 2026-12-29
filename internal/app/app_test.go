@@ -189,7 +189,7 @@ func TestRunSweepsAnImportFolder(t *testing.T) {
 		if err != nil {
 			t.Errorf("Run = %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(shutdownWait):
 		t.Fatal("Run did not return after the context was cancelled")
 	}
 }
@@ -204,6 +204,10 @@ func TestRunShutsDownCleanly(t *testing.T) {
 // startupWait bounds how long a healthy server may take to be serving. Generous
 // on purpose: it only ever costs time when something is broken.
 const startupWait = 20 * time.Second
+
+// shutdownWait is the same for Run returning once its context is cancelled.
+// It was five seconds, which a loaded runner under -race once outlasted (#731).
+const shutdownWait = 30 * time.Second
 
 // listening binds a port for Run and points cfg at it. The socket goes to Run
 // still open: reserving a port and releasing it for Run to bind was a window in
@@ -259,7 +263,7 @@ func runToShutdown(t *testing.T, cfg config.Config) error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(5 * time.Second):
+	case <-time.After(shutdownWait):
 		t.Fatal("Run did not return after the context was cancelled")
 		return nil
 	}
