@@ -10,6 +10,8 @@ import (
 	"time"
 
 	xnet "golang.org/x/net/webdav"
+
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 )
 
 // Enforcing the locks this server hands out.
@@ -477,7 +479,9 @@ func (f *fileSystem) enforceLocks(next http.Handler) http.Handler {
 			return
 		}
 		defer release()
-		next.ServeHTTP(w, r)
+		// The file layer asks the same table (#674), and would be refused by
+		// the claim just taken.
+		next.ServeHTTP(w, r.WithContext(files.LocksSettled(r.Context())))
 	})
 }
 
@@ -508,14 +512,18 @@ func (f *fileSystem) lockedPaths(r *http.Request) (src, dst string, ok bool) {
 
 // holdBriefly takes a lock that lives only as long as the request.
 func (f *fileSystem) holdBriefly(ctx context.Context, now time.Time, path string) (string, error) {
-	return f.locks.Create(ctx, now, LockDetails{
+	return f.locks.Create(ctx, now, briefly(path))
+}
+
+func briefly(name string) LockDetails {
+	return LockDetails{
 		LockDetails: xnet.LockDetails{
-			Root:      path,
+			Root:      name,
 			Duration:  forTheRequest,
 			ZeroDepth: true,
 		},
 		ForTheRequest: true,
-	})
+	}
 }
 
 // forTheRequest is the duration of the lock a request takes on its own

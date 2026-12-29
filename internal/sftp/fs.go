@@ -332,6 +332,8 @@ func mapErr(err error) error {
 		return os.ErrNotExist
 	case errors.Is(err, db.ErrInvalidPath), errors.Is(err, storage.ErrInvalidKey):
 		return sftp.ErrSSHFxBadMessage
+	case errors.Is(err, files.ErrLocked):
+		return sftp.ErrSSHFxPermissionDenied
 	default:
 		// The text goes to the client, which is the only place a reason can be
 		// shown: "already exists", "no space", "store unavailable".

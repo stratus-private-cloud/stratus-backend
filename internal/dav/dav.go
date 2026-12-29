@@ -61,8 +61,14 @@ type Index interface {
 // speaks in storage paths and the handler speaks in URLs, and exactly one place
 // should know the difference.
 func Handler(prefix string, service *files.Service, index Index) http.Handler {
+	return HandlerWithLocks(prefix, service, index, NewLocks())
+}
+
+// HandlerWithLocks is Handler over a lock table somebody else can ask too,
+// which is the one the file layer was given (#674).
+func HandlerWithLocks(prefix string, service *files.Service, index Index, locks *Locks) http.Handler {
 	prefix = strings.TrimSuffix(prefix, "/")
-	fs := &fileSystem{files: service, index: index, prefix: prefix, locks: MemoryLocks(), now: time.Now}
+	fs := &fileSystem{files: service, index: index, prefix: prefix, locks: locks.ls, now: time.Now}
 	// The same handler the origin mounts, asked about the same library: what
 	// differs is which collection a scope has to name. See search.go.
 	search := Searchable(prefix, prefix, index)
@@ -508,6 +514,8 @@ func mapErr(ctx context.Context, err error) error {
 	case errors.Is(err, storage.ErrUnavailable):
 		slog.WarnContext(ctx, "dav: request failed", "err", err)
 		return webdav.NewHTTPError(http.StatusServiceUnavailable, err)
+	case errors.Is(err, files.ErrLocked):
+		return webdav.NewHTTPError(StatusLocked, err)
 	case errors.Is(err, files.ErrNoSpace):
 		// RFC 4918 9.8.5 has this one for a copy with nowhere to land, and it
 		// is the answer a client can act on rather than retry.

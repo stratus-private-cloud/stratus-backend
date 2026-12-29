@@ -158,6 +158,9 @@ type Deps struct {
 	// the watcher that tells the indexer a file has just landed: a second
 	// instance would be a second half of the system whose writes nobody hears.
 	Files *files.Service
+	// Locks is WebDAV's lock table, which Files asks before a write (#674).
+	// Nil is a table of its own for the WebDAV surface, as in most tests.
+	Locks *dav.Locks
 	// Scratch is the directory the spools go in, which a backup is written to
 	// on its way into the blob store.
 	Scratch string
@@ -328,7 +331,11 @@ func (a *App) Handler(deps Deps) http.Handler {
 		// split, and the page that verifies it is the one that serves them.
 		collection := func(h http.Handler) http.Handler { return davOrBrowser(dav.Bounded(0, guard(h)), browser) }
 
-		mux.Handle(filesPrefix, collection(dav.Handler(filesPrefix, service, deps.Database)))
+		locks := deps.Locks
+		if locks == nil {
+			locks = dav.NewLocks()
+		}
+		mux.Handle(filesPrefix, collection(dav.HandlerWithLocks(filesPrefix, service, deps.Database, locks)))
 		// tus is the one surface with no browser half.
 		mux.Handle(tusPrefix, guard(tus.Handler(tusPrefix, filesPrefix, service)))
 		// The same verifier, deliberately. Subsonic authenticates per request

@@ -10,9 +10,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stratus-private-cloud/stratus-backend/internal/auth"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
 	"github.com/stratus-private-cloud/stratus-backend/internal/db/dbtest"
 	"github.com/stratus-private-cloud/stratus-backend/internal/files"
+	"github.com/stratus-private-cloud/stratus-backend/internal/files/filestest"
+	"github.com/stratus-private-cloud/stratus-backend/internal/web"
 )
 
 // rename posts the form the rename page shows.
@@ -894,5 +897,33 @@ func TestEmptyTheTrash(t *testing.T) {
 	}
 	if _, err := s.Stat(t.Context(), username, "keep.txt"); err != nil {
 		t.Errorf("a file that was never deleted went: %v", err)
+	}
+}
+
+// TestALockedFileIsRefused is #674 on a page: 423 and a sentence, and the
+// file where it was.
+func TestALockedFileIsRefused(t *testing.T) {
+	t.Parallel()
+	blobs, meta := backends(t)
+	locks := filestest.LockedAt()
+	s := files.New(blobs, meta, files.WithLocks(locks))
+	creds := credentials()
+	h := web.Handler(web.Deps{
+		Verifier: creds,
+		Sessions: auth.NewSessions(creds, auth.DefaultSessionTTL),
+		Shares:   auth.NewShares(creds, []byte("a secret for the tests")),
+		Files:    s,
+		Index:    meta,
+	})
+	write(t, s, "notes.txt", "hello")
+	cookie := signIn(t, h)
+
+	locks.Set("notes.txt")
+	rec := remove(t, h, "notes.txt", cookie)
+	if rec.Code != http.StatusLocked || !strings.Contains(rec.Body.String(), "Another program has that open") {
+		t.Errorf("deleting a locked file = %d, %q", rec.Code, excerpt(rec.Body.String(), "<p"))
+	}
+	if _, err := s.Stat(t.Context(), username, "notes.txt"); err != nil {
+		t.Errorf("the locked file is gone: %v", err)
 	}
 }

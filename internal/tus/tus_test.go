@@ -442,3 +442,32 @@ func TestHeadFinishesWhatAPatchCouldNot(t *testing.T) {
 		t.Errorf("HEAD of a finished upload = %d, want 404", gone.Code)
 	}
 }
+
+// TestALockedFileIsRefused is #674 on this wire: 423 when the upload is
+// created, and again at its last byte if the lock was taken meanwhile.
+func TestALockedFileIsRefused(t *testing.T) {
+	t.Parallel()
+	blobs, meta := filestest.Backends(t)
+	locks := filestest.LockedAt("held.txt")
+	service := files.New(blobs, meta, files.WithLocks(locks))
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tus.Handler(prefix, filesPrefix, service).ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), owner)))
+	})
+
+	rec := do(t, h, http.MethodPost, prefix, "",
+		"Upload-Length", "5", "Upload-Metadata", metadata("files/held.txt", "text/plain"))
+	if rec.Code != http.StatusLocked {
+		t.Fatalf("creating an upload onto a locked file = %d, want 423", rec.Code)
+	}
+
+	location := create(t, h, "files/later.txt", 5)
+	locks.Set("later.txt")
+	rec = do(t, h, http.MethodPatch, location, "hello",
+		"Upload-Offset", "0", "Content-Type", "application/offset+octet-stream")
+	if rec.Code != http.StatusLocked {
+		t.Fatalf("the last byte onto a locked file = %d, want 423", rec.Code)
+	}
+	if _, err := service.Stat(t.Context(), owner, "later.txt"); err == nil {
+		t.Error("the refused upload landed")
+	}
+}

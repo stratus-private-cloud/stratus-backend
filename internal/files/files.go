@@ -58,6 +58,9 @@ type Service struct {
 	// tree keeps a row being added apart from a tree being moved or removed.
 	// See adding.
 	tree *sync.RWMutex
+	// locks is asked before a write, and is nil when nobody keeps any. See
+	// WithLocks.
+	locks Locks
 }
 
 // New wires the two seams together.
@@ -234,6 +237,12 @@ func (s *Service) Reserve(ctx context.Context, owner, path, mimeType string) (db
 
 // write is Write without the announcement.
 func (s *Service) write(ctx context.Context, owner, path string, body io.Reader, size int64, mimeType string) (db.File, error) {
+	release, err := s.hold(ctx, path)
+	if err != nil {
+		return db.File{}, err
+	}
+	defer release()
+
 	f, err := s.storeBlob(ctx, owner, path, body, size, mimeType)
 	if err != nil {
 		return db.File{}, err
@@ -476,6 +485,12 @@ func (s *Service) Mkdir(ctx context.Context, owner, path string) (db.File, error
 // makes it safe -- a rewrite that stopped halfway would leave the rest of the
 // tree pointing at a parent that no longer exists.
 func (s *Service) Move(ctx context.Context, owner, from, to string) error {
+	release, herr := s.hold(ctx, from, to)
+	if herr != nil {
+		return herr
+	}
+	defer release()
+
 	err := s.moving(ctx, func(r db.Repo) error {
 		if err := s.requireParent(ctx, r, owner, to); err != nil {
 			return err
@@ -502,6 +517,12 @@ func (s *Service) MoveOver(ctx context.Context, owner, from, to string) error {
 		_, err := s.Stat(ctx, owner, from)
 		return err
 	}
+	release, herr := s.hold(ctx, from, to)
+	if herr != nil {
+		return herr
+	}
+	defer release()
+
 	var superseded string
 	err := s.moving(ctx, func(r db.Repo) error {
 		if err := s.requireParent(ctx, r, owner, to); err != nil {
@@ -548,8 +569,14 @@ func (s *Service) MoveOver(ctx context.Context, owner, from, to string) error {
 // keeping the previous content of a file is versioning and not a trash bin,
 // and it would put back the second copy of everything that #273 removed.
 func (s *Service) Remove(ctx context.Context, owner, path string) error {
+	release, err := s.hold(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	batch := rand.Text()
-	err := s.moving(ctx, func(r db.Repo) error {
+	err = s.moving(ctx, func(r db.Repo) error {
 		return r.TrashTree(ctx, batch, owner, path, s.now().UTC())
 	})
 	if err == nil {

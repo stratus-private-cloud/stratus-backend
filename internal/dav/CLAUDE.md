@@ -100,7 +100,11 @@ and the locks are real (#174): `locks.go` enforces in front of the library.
   nobody locked is not an error; `Not` and `ETag` conditions are evaluated.
 - Tokens are `opaquelocktoken:<n>`, guessable on purpose. A shared lock is
   `501`.
-- SFTP does not consult them (#674).
+- **The table is the file layer's too** (#674): `app` makes one `Locks` and
+  hands it to `files.WithLocks` and `HandlerWithLocks`, so a lock refuses a
+  write from any door. `Hold` is the claim a `PUT` with no `If` takes; the
+  gate marks its request `files.LocksSettled` so the layer does not ask again
+  and meet that claim. `TestALockBindsEveryDoor`.
 
 ## CalDAV
 

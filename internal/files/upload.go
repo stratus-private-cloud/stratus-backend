@@ -33,6 +33,12 @@ func (s *Service) BeginUpload(ctx context.Context, owner, path string, size int6
 	if err := db.ValidatePath(path); err != nil {
 		return db.Upload{}, err
 	}
+	// Asked here for the reason the parent is: before the hour, not after it.
+	release, herr := s.hold(ctx, path)
+	if herr != nil {
+		return db.Upload{}, herr
+	}
+	release()
 	if err := s.meta.Tx(ctx, func(r db.Repo) error {
 		return s.requireParent(ctx, r, owner, path)
 	}); err != nil {
@@ -162,6 +168,13 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, id string) (db.File
 		return db.File{}, fmt.Errorf("%w: the upload of %q has %d bytes of %d",
 			db.ErrConflict, u.Path, u.Received, u.Size)
 	}
+	// A refusal leaves the upload as it was, to be completed once the lock
+	// is given back.
+	release, err := s.hold(ctx, u.Path)
+	if err != nil {
+		return db.File{}, err
+	}
+	defer release()
 
 	// An object at the key is an earlier call that got this far: the key is
 	// this upload's alone and the store shows nothing of an upload until it is

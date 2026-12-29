@@ -2,9 +2,14 @@ package dav
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	xnet "golang.org/x/net/webdav"
+
+	"github.com/stratus-private-cloud/stratus-backend/internal/files"
 )
 
 // The lock system, in this process and nowhere else (#192).
@@ -33,6 +38,45 @@ type memLocks struct {
 // MemoryLocks is the lock system the WebDAV surface runs on.
 func MemoryLocks() lockSystem {
 	return withOpaqueTokens(&memLocks{ls: xnet.NewMemLS()})
+}
+
+// Locks is that table as the rest of the server is handed it (#674): the
+// composition root makes one, gives it to the file layer and to Handler, and a
+// lock a WebDAV client holds then refuses a write from any door.
+type Locks struct {
+	ls lockSystem
+}
+
+// NewLocks is an empty table.
+func NewLocks() *Locks {
+	return &Locks{ls: MemoryLocks()}
+}
+
+// Hold implements files.Locks with the claim a WebDAV write with no If header
+// takes for itself, so the two cannot disagree about what a lock stops.
+func (l *Locks) Hold(paths ...string) (func(), error) {
+	ctx, now := context.Background(), time.Now()
+	held := make([]string, 0, len(paths))
+	release := func() {
+		for _, token := range held {
+			_ = l.ls.Unlock(ctx, now, token)
+		}
+	}
+	for i, p := range paths {
+		if slices.Contains(paths[:i], p) {
+			continue
+		}
+		token, err := l.ls.Create(ctx, now, briefly(lockName(p)))
+		if err != nil {
+			release()
+			if errors.Is(err, xnet.ErrLocked) {
+				return nil, fmt.Errorf("%w: %q", files.ErrLocked, p)
+			}
+			return nil, err
+		}
+		held = append(held, token)
+	}
+	return release, nil
 }
 
 // Create implements lockSystem.

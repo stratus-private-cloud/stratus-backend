@@ -49,6 +49,11 @@ func (s *Service) Copy(ctx context.Context, owner, from, to string, recursive bo
 	if verr := db.ValidateMove(from, to); verr != nil {
 		return false, verr
 	}
+	release, err := s.hold(ctx, to)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 
 	source, err := s.meta.FileByPath(ctx, owner, from)
 	if err != nil {

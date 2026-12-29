@@ -20,6 +20,11 @@ so the mitigation is the order.
   transaction, never around the bytes: `adding` for what puts rows in,
   `moving` for `Move` and `Remove`. `FOR UPDATE` does not work here.
   `filestest.NoRowUnderAFolderThatLeft` races them per engine.
+- **A write asks WebDAV's lock table first** (#674, `Locks`, `ErrLocked`):
+  `Write`, `Move`, `MoveOver`, `Remove`, `Copy`'s destination, and an upload
+  when it begins and when it completes. Zero depth, so a folder is removed
+  over a locked file inside it, as WebDAV's own `DELETE` is. `Mkdir` does not
+  ask: parallel uploads make the same folder. Nil outside the server.
 - **`MoveOver` replaces a file in one transaction** (#688), for SFTP's
   `posix-rename`; the replaced blob is dropped, not trashed.
 - `Adopt` writes rows for keys it did not choose and touches no blob (#24).
