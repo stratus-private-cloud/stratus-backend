@@ -11,8 +11,8 @@
 # fifteen seconds of video in nine containers and codecs, each there for a
 # different thing a server has to do with a film (scripts/demo/CREDITS.md).
 #
-# And contacts and events, which are text written inline below rather than
-# media in the bundle.
+# And contacts, events and two films' subtitles, which are text written inline
+# below rather than media in the bundle.
 #
 # And a playlist, which is not in the bundle and cannot be: /playlists/ is a
 # read-only mount of rows the database holds, so the only way to make one is
@@ -143,6 +143,31 @@ while read -r f; do
 		die "PUT $f failed"
 done <<<"$files"
 ok "$count files in"
+
+# Subtitles beside two of the films (#689), written here like the contacts and
+# the events: they are text. SubRip on purpose, so the demo shows the server
+# turning it into WebVTT, and one of the two is the Matroska film a browser
+# is given as HLS. They say what they are rather than what is said: the
+# fifteen seconds have no line of dialogue to time them against.
+for film in sintel-trailer h264-ac3-5.1; do
+	dav --retry 6 --retry-delay 10 --retry-max-time 120 -H "Content-Type: application/x-subrip" \
+		--data-binary @- -X PUT "$BASE/files/Video/$film.srt" >/dev/null <<SRT || die "PUT Video/$film.srt failed"
+1
+00:00:01,000 --> 00:00:05,000
+These subtitles are Video/$film.srt,
+a file beside the film.
+
+2
+00:00:06,000 --> 00:00:10,000
+The server found it by its name
+and serves it as WebVTT.
+
+3
+00:00:11,000 --> 00:00:14,500
+Sintel © Blender Foundation, CC BY 3.0
+SRT
+done
+ok "subtitles beside two films"
 
 printf '\n\033[1mWhat the server says about it\033[0m\n'
 listed=0
@@ -357,6 +382,12 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -u "$USER:$PASS" -r 0-1023 \
 	"$BASE/files/$(encode "Video/sintel-trailer.mp4")")"
 [ "$code" = "206" ] || die "a range request for the video answered $code"
 ok "the video answers a range request"
+
+vtt="$(curl -fsS -u "$USER:$PASS" "$BASE/files/$(encode "Video/sintel-trailer.mp4")?subs" || true)"
+case "$vtt" in
+WEBVTT*"00:00:01.000 --> 00:00:05.000"*) ok "the film's subtitles are served as WebVTT" ;;
+*) die "the film's subtitles are not WebVTT: $vtt" ;;
+esac
 
 # A search by content, where the instance has one on (#505): the pass reads
 # the photographs a few seconds after they land, and a bee is what one of them

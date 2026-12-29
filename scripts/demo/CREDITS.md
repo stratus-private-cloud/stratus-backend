@@ -73,3 +73,6 @@ makes the server do:
 The 5.1 in the Matroska file is an upmix of the stereo original, made for the
 channel count and not for listening. `portrait.mov` is the centre of the frame,
 cropped to portrait.
+
+`Video/sintel-trailer.srt` and `Video/h264-ac3-5.1.srt` are not in the bundle:
+`scripts/seed-demo.sh` writes them, and what they say is ours.
