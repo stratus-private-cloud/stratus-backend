@@ -2152,7 +2152,8 @@ seven portraits of two people for the faces, two tagged tracks with a cover,
 and the same fifteen seconds of video in nine shapes a library really holds: H.264 with its index at either end, HEVC Main 10
 at 1080p, AC-3 5.1 in Matroska, VP9 and Opus in WebM, MPEG-2 in a transport
 stream, MPEG-4 in AVI, a portrait phone recording and an old camera's Motion JPEG
-([`CREDITS.md`](scripts/demo/CREDITS.md) says what each is for) — and puts it in
+([`CREDITS.md`](scripts/demo/CREDITS.md) says what each is for), two of them
+with subtitles beside them — and puts it in
 over WebDAV, then asks the server what it did with it: the files read back, the
 indexer found the artist, the album has a cover, every video but the transport
 stream has a thumbnail, a video answers a range request and, where faces are
