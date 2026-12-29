@@ -481,7 +481,7 @@ func TestGetOpenSubsonicExtensionsNeedsNoCredentials(t *testing.T) {
 		ext, _ := e.(map[string]any)
 		got = append(got, fmt.Sprintf("%v %v", ext["name"], ext["versions"]))
 	}
-	if want := "[songLyrics [1] transcodeOffset [1] transcoding [1]]"; fmt.Sprint(got) != want {
+	if want := "[formPost [1] songLyrics [1] transcodeOffset [1] transcoding [1]]"; fmt.Sprint(got) != want {
 		t.Errorf("openSubsonicExtensions = %v, want %s", got, want)
 	}
 }
@@ -499,7 +499,7 @@ func TestNoTranscoderAdvertisesNoTranscoding(t *testing.T) {
 		ext, _ := e.(map[string]any)
 		got = append(got, fmt.Sprint(ext["name"]))
 	}
-	if want := "[songLyrics]"; fmt.Sprint(got) != want {
+	if want := "[formPost songLyrics]"; fmt.Sprint(got) != want {
 		t.Errorf("openSubsonicExtensions = %v, want %s without a transcoder", got, want)
 	}
 }

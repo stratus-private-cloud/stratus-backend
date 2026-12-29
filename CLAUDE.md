@@ -18,7 +18,7 @@ describing it are the same diff:
 | `internal/media/` (+ `thumb/`, `stream/`) | ffmpeg, readers, the indexer; thumbnails; transcoding and HLS |
 | `internal/semantic/`, `embed/`, `faces/` | search by content, the model helper, people |
 | `internal/lookup/` | music metadata from outside |
-| `internal/sftp/`, `tus/`, `incoming/`, `sniff/`, `nextcloud/` | one file each |
+| `internal/sftp/`, `tus/`, `incoming/`, `sniff/`, `nextcloud/`, `subsonic/` | one file each |
 | `deploy/` | the manifests |
 
 Write a decision where its code is. Keep each to the decision, its why, the

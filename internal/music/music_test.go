@@ -317,6 +317,30 @@ func TestReplace(t *testing.T) {
 	}
 }
 
+func TestSaveQueue(t *testing.T) {
+	t.Parallel()
+	store, ids, _ := library(t)
+	s := music.New(store)
+	if err := s.SaveQueue(t.Context(), db.PlayQueue{FileIDs: of(ids, "B", "A"), ChangedBy: "phone"}); err != nil {
+		t.Fatal(err)
+	}
+	q, err := store.PlayQueue(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.ChangedBy != "phone" || q.Changed.IsZero() {
+		t.Errorf("queue = %+v, want it stamped", q)
+	}
+	// A file that is not there refuses the whole save and keeps the last one.
+	err = s.SaveQueue(t.Context(), db.PlayQueue{FileIDs: []int64{424242}, ChangedBy: "desk"})
+	if !errors.Is(err, db.ErrNotFound) {
+		t.Errorf("SaveQueue of a missing file = %v", err)
+	}
+	if q, err = store.PlayQueue(t.Context()); err != nil || q.ChangedBy != "phone" {
+		t.Errorf("queue after a refused save = %+v, %v", q, err)
+	}
+}
+
 func TestDelete(t *testing.T) {
 	t.Parallel()
 	store, ids, _ := library(t)

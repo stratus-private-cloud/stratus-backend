@@ -20,6 +20,7 @@ type Playlists interface {
 	Replace(ctx context.Context, owner string, id int64, name string, fileIDs []int64) (db.Playlist, error)
 	Update(ctx context.Context, owner string, id int64, e music.Edit) error
 	Delete(ctx context.Context, owner string, id int64) error
+	SaveQueue(ctx context.Context, q db.PlayQueue) error
 }
 
 // playlistRef is a playlist without its entries, which is what a listing shows.

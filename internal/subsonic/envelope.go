@@ -45,6 +45,8 @@ type envelope struct {
 	Directory    *directory      `xml:"directory,omitempty" json:"directory,omitempty"`
 	Playlists    *playlistsList  `xml:"playlists,omitempty" json:"playlists,omitempty"`
 	Playlist     *playlistDetail `xml:"playlist,omitempty" json:"playlist,omitempty"`
+	PlayQueue    *playQueue      `xml:"playQueue,omitempty" json:"playQueue,omitempty"`
+	Bookmarks    *bookmarkList   `xml:"bookmarks,omitempty" json:"bookmarks,omitempty"`
 
 	AlbumList2    *albumList2    `xml:"albumList2,omitempty" json:"albumList2,omitempty"`
 	AlbumList     *albumList     `xml:"albumList,omitempty" json:"albumList,omitempty"`
