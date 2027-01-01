@@ -61,9 +61,13 @@ protocol adapters do and **answers nothing in JSON for itself** (principle 2).
 - **A script's words are attributes the page sets** (`data-show`,
   `data-copied`), and a script finds a button by `data-media`, never by its
   label.
-- Not translated: `/status`, what a protocol answers, the log. The offline
-  page is cached by the worker per build, so it keeps the language it was
-  installed in until the next one.
+- Not translated: what a protocol answers, the log, and an error's own text
+  where a page shows one (a sweep's, a backup's, the import folder's).
+- **The worker's bytes carry the language**, a constant nothing reads, so a
+  change of language installs it again and the offline page it keeps is in
+  the new one (`TestTheWorkerIsInstalledAgainWhenTheLanguageChanges`). The
+  manifest is `max-age=3600`, so an installed app's shortcuts follow within
+  the hour.
 
 ## Content policy
 

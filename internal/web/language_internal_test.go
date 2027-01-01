@@ -156,3 +156,39 @@ func TestAPageIsInTheLanguageAsked(t *testing.T) {
 		}
 	}
 }
+
+// The worker keeps the offline page from when it was installed, so its bytes
+// have to change when the language does or that page stays in the old one.
+func TestTheWorkerIsInstalledAgainWhenTheLanguageChanges(t *testing.T) {
+	bodies := map[string]string{}
+	for _, code := range i18n.Codes() {
+		h := &handler{version: "v1", settings: func() config.Values { return config.Values{Language: code} }}
+		w := httptest.NewRecorder()
+		h.localized(http.HandlerFunc(h.worker)).ServeHTTP(w,
+			httptest.NewRequestWithContext(t.Context(), http.MethodGet, workerPath, nil))
+		bodies[w.Body.String()] = code
+	}
+	if len(bodies) != len(i18n.Codes()) {
+		t.Errorf("%d languages are served %d different workers", len(i18n.Codes()), len(bodies))
+	}
+}
+
+// What internal/embed says about a model in words of its own is said in the
+// page's language, and an error's text is shown as it came.
+func TestAModelsStateIsInThePagesLanguage(t *testing.T) {
+	h := &handler{settings: func() config.Values { return config.Values{Language: "es"} }}
+	for state, want := range map[string]string{
+		"fetching the model":                "descargando el modelo",
+		"the model has not been needed yet": "el modelo aún no ha hecho falta",
+		"dial tcp: connection refused":      "dial tcp: connection refused",
+		"":                                  "",
+	} {
+		var got string
+		h.localized(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			got = modelState(r, state)
+		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+		if got != want {
+			t.Errorf("modelState(%q) = %q, want %q", state, got, want)
+		}
+	}
+}

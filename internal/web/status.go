@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -75,6 +74,9 @@ type contentView struct {
 type facesView struct {
 	Missing bool
 	State   string
+	// Found and Grouped are the faces and the people again, as the numbers a
+	// sentence about so many of them takes.
+	Found, Grouped int
 	db.FaceCounts
 }
 
@@ -136,7 +138,7 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request, user string) {
 		Faces:        h.facesOf(r),
 		Running:      h.runningOf(),
 		Sweep:        h.sweepOf(),
-		System:       h.systemOf(),
+		System:       h.systemOf(r),
 		Backup:       h.backupOf(),
 	}
 	if r.Header.Get("HX-Request") != "true" {
@@ -173,7 +175,7 @@ func (h *handler) contentOf(r *http.Request) *contentView {
 	}
 	view := &contentView{On: ix.Semantic, EmbeddingCounts: counts}
 	if ix.Semantic {
-		view.State = ix.Contents.State()
+		view.State = modelState(r, ix.Contents.State())
 	}
 	return view
 }
@@ -192,7 +194,12 @@ func (h *handler) facesOf(r *http.Request) *facesView {
 		slog.WarnContext(r.Context(), "counting faces", "err", err)
 		return nil
 	}
-	return &facesView{State: ix.People.State(), FaceCounts: counts}
+	return &facesView{
+		State:      modelState(r, ix.People.State()),
+		Found:      int(counts.Faces),  //nolint:gosec // a count of faces
+		Grouped:    int(counts.People), //nolint:gosec // a count of people
+		FaceCounts: counts,
+	}
 }
 
 // lookupOf is what the page says about music metadata from outside, and nil
@@ -294,7 +301,7 @@ type systemView struct {
 }
 
 // systemOf is nil when nothing reports the machine.
-func (h *handler) systemOf() *systemView {
+func (h *handler) systemOf(r *http.Request) *systemView {
 	if h.system == nil {
 		return nil
 	}
@@ -307,7 +314,7 @@ func (h *handler) systemOf() *systemView {
 		v.Disk = humanBytes(s.DiskFree)
 	}
 	if s.MemTotal > 0 {
-		v.Memory = humanBytes(s.MemFree) + " of " + humanBytes(s.MemTotal)
+		v.Memory = tr(r, "%s of %s", humanBytes(s.MemFree), humanBytes(s.MemTotal))
 	}
 	return &v
 }
@@ -412,7 +419,7 @@ func (h *handler) freeSpace(r *http.Request) string {
 	case free == storage.Unlimited:
 		// Not a number, and not an evasion either: a bucket has no size the
 		// API will admit to, so this is the whole of what is known.
-		return "unlimited"
+		return tr(r, "unlimited")
 	}
 	return humanBytes(free)
 }
@@ -489,14 +496,14 @@ func (h *handler) collectionsOf(r *http.Request, user string) []collectionRow {
 				}
 			}
 			var what []string
-			for _, k := range []struct{ component, one, many string }{
-				{ical.CompEvent, "event", "events"},
-				{ical.CompToDo, "task", "tasks"},
-				{ical.CompJournal, "journal entry", "journal entries"},
-			} {
-				if n := counts[k.component]; n > 0 {
-					what = append(what, howMany(n, k.one, k.many))
-				}
+			if n := counts[ical.CompEvent]; n > 0 {
+				what = append(what, trn(r, "%d event", "%d events", n))
+			}
+			if n := counts[ical.CompToDo]; n > 0 {
+				what = append(what, trn(r, "%d task", "%d tasks", n))
+			}
+			if n := counts[ical.CompJournal]; n > 0 {
+				what = append(what, trn(r, "%d journal entry", "%d journal entries", n))
 			}
 			rows = append(rows, collectionRow{
 				Name: displayName(c), Href: calendarHref(user, c.Name), What: strings.Join(what, " · "), Changed: changed(last),
@@ -522,17 +529,10 @@ func (h *handler) collectionsOf(r *http.Request, user string) []collectionRow {
 			}
 			row := collectionRow{Name: bookName(b), Href: addressBookHref(user, b.Name), Changed: changed(last)}
 			if len(list) > 0 {
-				row.What = howMany(len(list), "contact", "contacts")
+				row.What = trn(r, "%d contact", "%d contacts", len(list))
 			}
 			rows = append(rows, row)
 		}
 	}
 	return rows
-}
-
-func howMany(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.Itoa(n) + " " + many
 }
