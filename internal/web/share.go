@@ -45,8 +45,8 @@ func (h *handler) shareForm(w http.ResponseWriter, r *http.Request, user string)
 	if !ok {
 		return
 	}
-	h.render(w, http.StatusOK, pageShare, view{
-		Title: "Share", User: user,
+	h.render(w, r, http.StatusOK, pageShare, view{
+		Title: tr(r, "Share"), User: user,
 		Name: path.Base(target), IsDir: f.IsDir,
 		Action: link(sharePrefix, target), Back: href(db.ParentOf(target)),
 		Lives: shareLives,
@@ -65,7 +65,7 @@ func (h *handler) share(w http.ResponseWriter, r *http.Request, user string) {
 
 	life, ok := shareLife(r.PostFormValue("life"))
 	if !ok {
-		h.badRequest(w, user, "That is not one of the lifetimes on offer.")
+		h.badRequest(w, r, user, tr(r, "That is not one of the lifetimes on offer."))
 		return
 	}
 	var expires time.Time
@@ -77,8 +77,8 @@ func (h *handler) share(w http.ResponseWriter, r *http.Request, user string) {
 	// link of its own; a file link is one file.
 	token := h.shares.Issue(user, target, f.IsDir, expires)
 
-	h.render(w, http.StatusOK, pageShared, view{
-		Title: "Share", User: user,
+	h.render(w, r, http.StatusOK, pageShared, view{
+		Title: tr(r, "Share"), User: user,
 		Name: path.Base(target), IsDir: f.IsDir,
 		Back:    href(db.ParentOf(target)),
 		Link:    absolute(r, shared(href(target), token)),

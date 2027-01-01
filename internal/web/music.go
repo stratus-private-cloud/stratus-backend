@@ -185,7 +185,7 @@ func (h *handler) artists(w http.ResponseWriter, r *http.Request, user string, t
 		}
 	}
 	w.Header().Set("Content-Security-Policy", albumPolicy)
-	h.render(w, http.StatusOK, pageArtists, view{Title: "Music", User: user, Gallery: "Music", Player: true, Artists: rows})
+	h.render(w, r, http.StatusOK, pageArtists, view{Title: tr(r, "Music"), User: user, Gallery: "Music", Player: true, Artists: rows})
 }
 
 func (h *handler) artist(w http.ResponseWriter, r *http.Request, user string, tree *music.Tree, n music.Node) {
@@ -202,7 +202,7 @@ func (h *handler) artist(w http.ResponseWriter, r *http.Request, user string, tr
 		}
 	}
 	w.Header().Set("Content-Security-Policy", albumPolicy)
-	h.render(w, http.StatusOK, pageArtist, view{
+	h.render(w, r, http.StatusOK, pageArtist, view{
 		Title: n.Artist.Name, User: user, Gallery: "Music", Player: true, Name: n.Artist.Name, Albums: rows, Back: musicPrefix,
 	})
 }
@@ -282,7 +282,7 @@ func (h *handler) album(w http.ResponseWriter, r *http.Request, user string, tre
 	av.Duration = duration(total)
 
 	w.Header().Set("Content-Security-Policy", albumPolicy)
-	h.render(w, http.StatusOK, pageAlbum, view{
+	h.render(w, r, http.StatusOK, pageAlbum, view{
 		Title: name, User: user, Gallery: "Music", Player: true, Name: name, Album: av, Back: av.ArtistHref,
 	})
 }

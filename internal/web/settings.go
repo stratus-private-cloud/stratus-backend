@@ -54,12 +54,12 @@ type settingsField struct {
 }
 
 func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request, user string) {
-	h.renderSettings(w, http.StatusOK, user, nil, nil, r.URL.Query().Has("saved"))
+	h.renderSettings(w, r, http.StatusOK, user, nil, nil, r.URL.Query().Has("saved"))
 }
 
 func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request, user string) {
 	if err := r.ParseForm(); err != nil {
-		h.badRequest(w, user, "That form could not be read.")
+		h.badRequest(w, r, user, tr(r, "That form could not be read."))
 		return
 	}
 
@@ -90,7 +90,7 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request, user stri
 		changes = append(changes, change{e.Key, raw})
 	}
 	if len(problems) > 0 {
-		h.renderSettings(w, http.StatusBadRequest, user, posted, problems, false)
+		h.renderSettings(w, r, http.StatusBadRequest, user, posted, problems, false)
 		return
 	}
 
@@ -146,7 +146,7 @@ func (h *handler) sftpKeyField() settingsField {
 
 // renderSettings draws the page, with what was posted and what was wrong with
 // it when a form came back refused.
-func (h *handler) renderSettings(w http.ResponseWriter, code int, user string,
+func (h *handler) renderSettings(w http.ResponseWriter, r *http.Request, code int, user string,
 	posted, problems map[string]string, saved bool,
 ) {
 	var sections []settingsSection
@@ -186,12 +186,12 @@ func (h *handler) renderSettings(w http.ResponseWriter, code int, user string,
 			sections[i].Fields = append(sections[i].Fields, h.sftpKeyField())
 		}
 	}
-	v := view{Title: "Settings", User: user, Settings: sections}
+	v := view{Title: tr(r, "Settings"), User: user, Settings: sections}
 	if saved {
-		v.Notice = "Settings saved."
+		v.Notice = tr(r, "Settings saved.")
 	}
 	if len(problems) > 0 {
-		v.Error = "Nothing was saved: one of these is not a value it takes."
+		v.Error = tr(r, "Nothing was saved: one of these is not a value it takes.")
 	}
-	h.render(w, code, pageSettings, v)
+	h.render(w, r, code, pageSettings, v)
 }

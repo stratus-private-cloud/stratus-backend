@@ -88,8 +88,8 @@ func (o origin) hostPort() string {
 
 func (h *handler) connect(w http.ResponseWriter, r *http.Request, user string) {
 	o := originOf(r)
-	h.render(w, http.StatusOK, pageConnect, view{
-		Title: "Connect a device", User: user,
+	h.render(w, r, http.StatusOK, pageConnect, view{
+		Title: tr(r, "Connect a device"), User: user,
 		Connect: &connectView{
 			Server:    absolute(r, "/"),
 			User:      user,

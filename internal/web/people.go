@@ -130,7 +130,7 @@ func (h *handler) people(w http.ResponseWriter, r *http.Request, user string) {
 			h.notFound(w, r)
 			return
 		}
-		h.render(w, http.StatusOK, pagePeople, view{Title: "People", User: user, Gallery: "People", People: &pv})
+		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: "People", People: &pv})
 		return
 	}
 	pv.State = ix.People.State()
@@ -150,7 +150,7 @@ func (h *handler) people(w http.ResponseWriter, r *http.Request, user string) {
 				Name: names[p.ID], Href: personHref(names[p.ID]), Thumb: personCoverURL(names[p.ID], p.Cover), Faces: p.Faces,
 			})
 		}
-		h.render(w, http.StatusOK, pagePeople, view{Title: "People", User: user, Gallery: "People", People: &pv})
+		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: "People", People: &pv})
 		return
 	}
 
@@ -204,7 +204,7 @@ func (h *handler) person(w http.ResponseWriter, r *http.Request, user string, pe
 ) {
 	after, err := parseFaceCursor(r.URL.Query().Get("after"))
 	if err != nil {
-		h.badRequest(w, user, "That is not a place in this person's photographs.")
+		h.badRequest(w, r, user, tr(r, "That is not a place in this person's photographs."))
 		return
 	}
 	found, err := people.PersonFaces(r.Context(), person.ID, after, personPage+1)
@@ -237,7 +237,7 @@ func (h *handler) person(w http.ResponseWriter, r *http.Request, user string, pe
 	}
 
 	if r.Header.Get("HX-Request") == "true" {
-		h.renderTemplate(w, http.StatusOK, pagePerson, facesFragment, view{People: pv})
+		h.renderTemplate(w, r, http.StatusOK, pagePerson, facesFragment, view{People: pv})
 		return
 	}
 	pv.Name, pv.Segment, pv.Unnamed = names[person.ID], names[person.ID], person.Name == ""
@@ -246,7 +246,7 @@ func (h *handler) person(w http.ResponseWriter, r *http.Request, user string, pe
 			pv.Others = append(pv.Others, personTile{Name: names[p.ID], Href: names[p.ID]})
 		}
 	}
-	h.render(w, http.StatusOK, pagePerson, view{Title: pv.Name, User: user, Gallery: "People", People: pv})
+	h.render(w, r, http.StatusOK, pagePerson, view{Title: pv.Name, User: user, Gallery: "People", People: pv})
 }
 
 // changePerson is the three forms on a person's page: a name, somebody else
@@ -272,14 +272,14 @@ func (h *handler) changePerson(w http.ResponseWriter, r *http.Request, user stri
 	case "rename":
 		err = ix.People.Rename(r.Context(), person.ID, r.PostFormValue("name"))
 		if err != nil && !errors.Is(err, db.ErrNotFound) {
-			h.badRequest(w, user, "That name cannot be used: "+err.Error()+".")
+			h.badRequest(w, r, user, "That name cannot be used: "+err.Error()+".")
 			return
 		}
 		person.Name, _ = faces.CleanName(r.PostFormValue("name"))
 	case "merge":
 		into, rerr := faces.Resolve(all, r.PostFormValue("into"))
 		if rerr != nil {
-			h.badRequest(w, user, "Choose who this person is.")
+			h.badRequest(w, r, user, tr(r, "Choose who this person is."))
 			return
 		}
 		err = ix.People.Merge(r.Context(), person.ID, into.ID)
@@ -289,18 +289,18 @@ func (h *handler) changePerson(w http.ResponseWriter, r *http.Request, user stri
 		for _, v := range r.PostForm["face"] {
 			id, perr := strconv.ParseInt(v, 10, 64)
 			if perr != nil {
-				h.badRequest(w, user, "That is not a face.")
+				h.badRequest(w, r, user, tr(r, "That is not a face."))
 				return
 			}
 			ids = append(ids, id)
 		}
 		if len(ids) == 0 {
-			h.badRequest(w, user, "Tick the faces that are not this person.")
+			h.badRequest(w, r, user, tr(r, "Tick the faces that are not this person."))
 			return
 		}
 		err = ix.People.Remove(r.Context(), person.ID, ids)
 	default:
-		h.badRequest(w, user, "Nothing was asked for.")
+		h.badRequest(w, r, user, tr(r, "Nothing was asked for."))
 		return
 	}
 	if err != nil {

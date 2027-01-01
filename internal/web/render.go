@@ -9,6 +9,7 @@ import (
 	"net/url"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
+	"github.com/stratus-private-cloud/stratus-backend/internal/web/i18n"
 )
 
 //go:embed templates
@@ -83,55 +84,69 @@ const (
 
 // Each page is parsed with the layout into a set of its own. One set for all of
 // them cannot work: every page defines the same "content" template, which is
-// what lets the layout call it.
-var pages = map[string]*template.Template{
-	pageLogin:     parse(pageLogin),
-	pageFiles:     parse(pageFiles, pageRows, pageCrumbs),
-	pageSearch:    parse(pageSearch, pageRows, pageTile),
-	pageRename:    parse(pageRename),
-	pageInfo:      parse(pageInfo),
-	pageDelete:    parse(pageDelete),
-	pageStatus:    parse(pageStatus),
-	pageTrash:     parse(pageTrash),
-	pageDestroy:   parse(pageDestroy),
-	pageEmpty:     parse(pageEmpty),
-	pageMove:      parse(pageMove),
-	pageShare:     parse(pageShare),
-	pageShared:    parse(pageShared),
-	pageError:     parse(pageError),
-	pageOffline:   parse(pageOffline),
-	pagePhotos:    parse(pagePhotos, pageTile, pageCrumbs),
-	pagePhoto:     parse(pagePhoto, pageTile),
-	pageMonths:    parse(pageMonths, pageCrumbs),
-	pagePlay:      parse(pagePlay),
-	pageArtists:   parse(pageArtists),
-	pageArtist:    parse(pageArtist),
-	pageAlbum:     parse(pageAlbum),
-	pagePlaylists: parse(pagePlaylists),
-	pagePlaylist:  parse(pagePlaylist),
-	pageCalendar:  parse(pageCalendar),
-	pageContacts:  parse(pageContacts),
-	pageContact:   parse(pageContact),
-	pageUncontact: parse(pageUncontact),
-	pageEvent:     parse(pageEvent),
-	pageUnevent:   parse(pageUnevent),
-	pageSettings:  parse(pageSettings),
-	pagePasskeys:  parse(pagePasskeys),
-	pageConnect:   parse(pageConnect),
-	pagePeople:    parse(pagePeople),
-	pagePerson:    parse(pagePerson, pageTile),
+// what lets the layout call it. partials are what a page shares with another.
+var partials = map[string][]string{
+	pageLogin:     nil,
+	pageFiles:     {pageRows, pageCrumbs},
+	pageSearch:    {pageRows, pageTile},
+	pageRename:    nil,
+	pageInfo:      nil,
+	pageDelete:    nil,
+	pageStatus:    nil,
+	pageTrash:     nil,
+	pageDestroy:   nil,
+	pageEmpty:     nil,
+	pageMove:      nil,
+	pageShare:     nil,
+	pageShared:    nil,
+	pageError:     nil,
+	pageOffline:   nil,
+	pagePhotos:    {pageTile, pageCrumbs},
+	pagePhoto:     {pageTile},
+	pageMonths:    {pageCrumbs},
+	pagePlay:      nil,
+	pageArtists:   nil,
+	pageArtist:    nil,
+	pageAlbum:     nil,
+	pagePlaylists: nil,
+	pagePlaylist:  nil,
+	pageCalendar:  nil,
+	pageContacts:  nil,
+	pageContact:   nil,
+	pageUncontact: nil,
+	pageEvent:     nil,
+	pageUnevent:   nil,
+	pageSettings:  nil,
+	pagePasskeys:  nil,
+	pageConnect:   nil,
+	pagePeople:    nil,
+	pagePerson:    {pageTile},
 }
+
+// pages are every page in every language (#738): a set per language as well,
+// because a template's functions are bound when it is parsed and the ones
+// that write its text are a language's own.
+var pages = func() map[string]map[string]*template.Template {
+	out := map[string]map[string]*template.Template{}
+	for _, code := range i18n.Codes() {
+		out[code] = map[string]*template.Template{}
+		for page, shared := range partials {
+			out[code][page] = parse(i18n.For(code), page, shared...)
+		}
+	}
+	return out
+}()
 
 // parse builds one page's template set: the layout, the page, and whatever
 // partials it shares with another page. A set per page because every page
 // defines "content", so one set for all of them would keep the last.
-func parse(page string, partials ...string) *template.Template {
+func parse(l *i18n.Lang, page string, partials ...string) *template.Template {
 	files := make([]string, 0, 3+len(partials))
 	files = append(files, "templates/layout.html", "templates/"+page, "templates/"+pageGlyphs)
 	for _, p := range partials {
 		files = append(files, "templates/"+p)
 	}
-	return template.Must(template.ParseFS(templateFS, files...))
+	return template.Must(template.New("layout.html").Funcs(wording(l)).ParseFS(templateFS, files...))
 }
 
 // view is what every page is rendered from. One flat struct for four pages
@@ -353,8 +368,8 @@ func (v view) Shows(bucket string) bool { return v.Only == "" || v.Only == bucke
 // render writes a whole page or none of it. The buffer is the point: a template
 // that failed halfway would otherwise have already sent a 200 and half the
 // markup, which a browser renders as a broken page rather than an error.
-func (h *handler) render(w http.ResponseWriter, status int, page string, v view) {
-	h.renderTemplate(w, status, page, "layout", v)
+func (h *handler) render(w http.ResponseWriter, r *http.Request, status int, page string, v view) {
+	h.renderTemplate(w, r, status, page, "layout", v)
 }
 
 // renderTemplate writes the whole page when name is the layout, and one
@@ -362,7 +377,7 @@ func (h *handler) render(w http.ResponseWriter, status int, page string, v view)
 // it is extending. Same handler, same URL, same markup, a piece of it: not the
 // private API principle 2 forbids, since nothing here answers in JSON and a
 // client that sends no htmx header gets the page.
-func (h *handler) renderTemplate(w http.ResponseWriter, status int, page, name string, v view) {
+func (h *handler) renderTemplate(w http.ResponseWriter, r *http.Request, status int, page, name string, v view) {
 	v.Assets, v.HTMX, v.Version, v.BuildDate = assetPrefix, htmxPrefix, h.version, h.buildDate
 	v.PeopleOn = h.indexingNow().Faces
 	v.PasskeysOn = h.passkeys != nil
@@ -381,7 +396,7 @@ func (h *handler) renderTemplate(w http.ResponseWriter, status int, page, name s
 	v.AppleIcon = ownPrefix + "/apple-touch-icon.png" + build
 
 	var buf bytes.Buffer
-	if err := pages[page].ExecuteTemplate(&buf, name, v); err != nil {
+	if err := pages[language(r).Code()][page].ExecuteTemplate(&buf, name, v); err != nil {
 		slog.Error("rendering a page", "page", page, "template", name, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

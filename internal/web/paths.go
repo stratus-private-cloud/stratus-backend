@@ -62,7 +62,7 @@ func (h *handler) targetOf(w http.ResponseWriter, r *http.Request, user string) 
 		return "", db.File{}, false
 	}
 	if target == "" {
-		h.badRequest(w, user, "There is nothing there to change.")
+		h.badRequest(w, r, user, tr(r, "There is nothing there to change."))
 		return "", db.File{}, false
 	}
 	f, err := h.files.Stat(r.Context(), user, target)

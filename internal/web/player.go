@@ -91,5 +91,5 @@ func (h *handler) bar(w http.ResponseWriter, r *http.Request, user string, tree 
 		}
 		v.Bar = b
 	}
-	h.renderTemplate(w, http.StatusOK, pageAlbum, "player", v)
+	h.renderTemplate(w, r, http.StatusOK, pageAlbum, "player", v)
 }

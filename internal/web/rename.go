@@ -17,8 +17,8 @@ func (h *handler) renameForm(w http.ResponseWriter, r *http.Request, user string
 	if !ok {
 		return
 	}
-	h.render(w, http.StatusOK, pageRename, view{
-		Title: "Rename", User: user,
+	h.render(w, r, http.StatusOK, pageRename, view{
+		Title: tr(r, "Rename"), User: user,
 		Name: path.Base(target), IsDir: f.IsDir,
 		Action: link(renamePrefix, target), Back: href(db.ParentOf(target)),
 	})
@@ -36,7 +36,7 @@ func (h *handler) rename(w http.ResponseWriter, r *http.Request, user string) {
 	name := baseName(r.PostFormValue("name"))
 	switch name {
 	case ".", "..", "/":
-		h.badRequest(w, user, "A new name is needed.")
+		h.badRequest(w, r, user, tr(r, "A new name is needed."))
 		return
 	}
 

@@ -43,7 +43,7 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 	if err != nil {
 		// Not the tree's fault and not a path: whatever was posted, it was not
 		// a form with files in it.
-		h.badRequest(w, user, "That was not a file upload.")
+		h.badRequest(w, r, user, tr(r, "That was not a file upload."))
 		return
 	}
 
@@ -57,7 +57,7 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 			// A body this server cannot read to the end is the sender's to fix,
 			// whether it was truncated on the way or malformed to begin with --
 			// a header with a control character in it lands here too.
-			h.badRequest(w, user, "The upload did not arrive whole.")
+			h.badRequest(w, r, user, tr(r, "The upload did not arrive whole."))
 			return
 		}
 		// A part with no filename is an ordinary form field, not a file.
@@ -84,7 +84,7 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 		// request's context is not cancelled while its body is being read, so
 		// fail would take a closed tab for a 500 (#633).
 		if errors.Is(err, io.ErrUnexpectedEOF) {
-			h.badRequest(w, user, "The upload did not arrive whole.")
+			h.badRequest(w, r, user, tr(r, "The upload did not arrive whole."))
 			return
 		}
 		if err != nil {

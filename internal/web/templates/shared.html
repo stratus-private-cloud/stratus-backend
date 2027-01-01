@@ -11,7 +11,8 @@
              gets the field alone rather than a button that does nothing. The
              script makes it Share where the system has a share sheet. */}}
         <button class="btn btn-outline-secondary d-none" type="button"
-                data-copies="link" data-title="{{.Name}}">Copy</button>
+                data-copies="link" data-title="{{.Name}}"
+                data-copied="{{t "Copied"}}" data-share="{{t "Share"}}">{{t "Copy"}}</button>
       </div>
 
       <p class="text-body-secondary small mt-3 mb-0">

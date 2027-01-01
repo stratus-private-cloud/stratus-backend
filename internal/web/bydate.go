@@ -226,7 +226,7 @@ func (h *handler) serveByDate(w http.ResponseWriter, r *http.Request, user strin
 func (h *handler) grid(w http.ResponseWriter, r *http.Request, user string, l library, tree *timeline.Tree) {
 	after, err := parseCaptureCursor(r.URL.Query().Get("after"))
 	if err != nil {
-		h.badRequest(w, user, "That is not a place in the gallery to carry on from.")
+		h.badRequest(w, r, user, tr(r, "That is not a place in the gallery to carry on from."))
 		return
 	}
 
@@ -262,7 +262,7 @@ func (h *handler) grid(w http.ResponseWriter, r *http.Request, user string, l li
 		return
 	}
 	if r.Header.Get("HX-Request") == "true" {
-		h.renderTemplate(w, http.StatusOK, pagePhotos, tilesFragment,
+		h.renderTemplate(w, r, http.StatusOK, pagePhotos, tilesFragment,
 			view{Tiles: cells, NextPage: next})
 		return
 	}
@@ -270,7 +270,7 @@ func (h *handler) grid(w http.ResponseWriter, r *http.Request, user string, l li
 	if l.kind == db.KindImage && after.AtStart() {
 		banner = h.banner(r.Context())
 	}
-	h.render(w, http.StatusOK, pagePhotos,
+	h.render(w, r, http.StatusOK, pagePhotos,
 		view{Title: l.title, User: user, Gallery: l.title, Tiles: cells, NextPage: next, Empty: l.empty, Banner: banner})
 }
 
@@ -287,7 +287,7 @@ func (h *handler) year(w http.ResponseWriter, r *http.Request, user string, l li
 			links = append(links, crumb{Name: monthName(m), Href: l.href(monthPath(m)) + "/"})
 		}
 	}
-	h.render(w, http.StatusOK, pageMonths, view{
+	h.render(w, r, http.StatusOK, pageMonths, view{
 		Title: strconv.Itoa(year), User: user, Gallery: l.title,
 		Crumbs: l.crumbs(year, 0),
 		Months: links,
@@ -299,7 +299,7 @@ func (h *handler) year(w http.ResponseWriter, r *http.Request, user string, l li
 func (h *handler) month(w http.ResponseWriter, r *http.Request, user string, l library, tree *timeline.Tree, m db.Month) {
 	after, err := parseCaptureCursor(r.URL.Query().Get("after"))
 	if err != nil {
-		h.badRequest(w, user, "That is not a place in the gallery to carry on from.")
+		h.badRequest(w, r, user, tr(r, "That is not a place in the gallery to carry on from."))
 		return
 	}
 
@@ -324,7 +324,7 @@ func (h *handler) month(w http.ResponseWriter, r *http.Request, user string, l l
 		h.fail(w, r, user, err)
 		return
 	}
-	h.render(w, http.StatusOK, pagePhotos, view{
+	h.render(w, r, http.StatusOK, pagePhotos, view{
 		Title: monthName(m), User: user, Gallery: l.title,
 		Crumbs:   l.crumbs(m.Year, m.Month),
 		Tiles:    cells,
@@ -392,7 +392,7 @@ func (h *handler) viewer(w http.ResponseWriter, r *http.Request, user string, l 
 	pv.Similar = h.similarTo(r, user, f)
 	pv.People = h.peopleIn(r, f)
 
-	h.render(w, http.StatusOK, pagePhoto, view{Title: pv.Name, User: user, Gallery: l.title, Photo: &pv})
+	h.render(w, r, http.StatusOK, pagePhoto, view{Title: pv.Name, User: user, Gallery: l.title, Photo: &pv})
 }
 
 // photoByFile sends a caller holding a path in the tree to the one address

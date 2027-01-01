@@ -65,15 +65,15 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request, user string) {
 	switch only {
 	case "", inFiles, inTracks, inPhotos, inArtists, inAlbums, inEvents, inContacts, inPeople, inContent:
 	default:
-		h.badRequest(w, user, "There is nothing here to search called that.")
+		h.badRequest(w, r, user, tr(r, "There is nothing here to search called that."))
 		return
 	}
 
-	v := view{Title: "Search", User: user, Query: term, Here: searchPrefix}
+	v := view{Title: tr(r, "Search"), User: user, Query: term, Here: searchPrefix}
 	// An empty box is not an error and not a search: it is the page it was
 	// typed into.
 	if term == "" {
-		h.render(w, http.StatusOK, pageSearch, v)
+		h.render(w, r, http.StatusOK, pageSearch, v)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request, user string) {
 		after, err = parseCursor(db.SortName, q.Get("after"))
 	}
 	if err != nil {
-		h.badRequest(w, user, "That is not a place in these results to carry on from.")
+		h.badRequest(w, r, user, tr(r, "That is not a place in these results to carry on from."))
 		return
 	}
 
@@ -138,7 +138,7 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request, user string) {
 		h.findContent(r, user, term, only, &v)
 	}
 	if only == inEvents || only == inContacts || only == inPeople || only == inContent {
-		h.render(w, http.StatusOK, pageSearch, v)
+		h.render(w, r, http.StatusOK, pageSearch, v)
 		return
 	}
 
@@ -195,10 +195,10 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request, user string) {
 		case inAlbums:
 			fragment = searchAlbums
 		}
-		h.renderTemplate(w, http.StatusOK, pageSearch, fragment, v)
+		h.renderTemplate(w, r, http.StatusOK, pageSearch, fragment, v)
 		return
 	}
-	h.render(w, http.StatusOK, pageSearch, v)
+	h.render(w, r, http.StatusOK, pageSearch, v)
 }
 
 // trim takes the extra row a page asked for and reports that it was there.

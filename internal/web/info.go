@@ -58,10 +58,10 @@ func (h *handler) info(w http.ResponseWriter, r *http.Request, user string) {
 
 	v := view{Title: iv.Name, User: user, Info: &iv}
 	if r.Header.Get("HX-Request") == "true" {
-		h.renderTemplate(w, http.StatusOK, pageInfo, infoFragment, v)
+		h.renderTemplate(w, r, http.StatusOK, pageInfo, infoFragment, v)
 		return
 	}
-	h.render(w, http.StatusOK, pageInfo, v)
+	h.render(w, r, http.StatusOK, pageInfo, v)
 }
 
 // extracted is what the indexer made of f: the facts, and the sentence that

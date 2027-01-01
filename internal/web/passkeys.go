@@ -223,13 +223,13 @@ func (h *handler) passkeyLogin(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, auth.ErrTooManyAttempts):
 		w.Header().Set("Retry-After", "2")
-		h.render(w, http.StatusTooManyRequests, pageLogin, h.withPasskey(r, view{
-			Title: "Sign in", Next: next, Error: "Too many attempts. Try again in a moment.",
+		h.render(w, r, http.StatusTooManyRequests, pageLogin, h.withPasskey(r, view{
+			Title: tr(r, "Sign in"), Next: next, Error: tr(r, "Too many attempts. Try again in a moment."),
 		}))
 		return
 	case errors.Is(err, errPasskey):
-		h.render(w, http.StatusUnauthorized, pageLogin, h.withPasskey(r, view{
-			Title: "Sign in", Next: next, Error: "That passkey did not sign you in.",
+		h.render(w, r, http.StatusUnauthorized, pageLogin, h.withPasskey(r, view{
+			Title: tr(r, "Sign in"), Next: next, Error: tr(r, "That passkey did not sign you in."),
 		}))
 		return
 	case err != nil:
@@ -349,8 +349,8 @@ func (h *handler) renderPasskeys(w http.ResponseWriter, r *http.Request, user st
 		h.fail(w, r, user, err)
 		return
 	}
-	h.render(w, status, pagePasskeys, view{
-		Title: "Passkeys", User: user, Passkeys: pv, Error: problem, Notice: notice,
+	h.render(w, r, status, pagePasskeys, view{
+		Title: tr(r, "Passkeys"), User: user, Passkeys: pv, Error: problem, Notice: notice,
 	})
 }
 
@@ -417,7 +417,7 @@ func (h *handler) addPasskey(w http.ResponseWriter, r *http.Request, user string
 func (h *handler) deletePasskey(w http.ResponseWriter, r *http.Request, user string) {
 	id, err := base64.RawURLEncoding.DecodeString(r.PostFormValue("id"))
 	if err != nil {
-		h.badRequest(w, user, "That is not a passkey.")
+		h.badRequest(w, r, user, tr(r, "That is not a passkey."))
 		return
 	}
 	switch err := h.passkeys.DeletePasskey(r.Context(), id); {

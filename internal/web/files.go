@@ -80,7 +80,7 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 
 	state, err := listingOf(r)
 	if err != nil {
-		h.badRequest(w, display, "That is not a way to arrange this folder.")
+		h.badRequest(w, r, display, tr(r, "That is not a way to arrange this folder."))
 		return
 	}
 	// Remembered only once it is known to be a folder, and never for a visitor
@@ -92,7 +92,7 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 
 	after, err := parseCursor(state.order().By, r.URL.Query().Get("after"))
 	if err != nil {
-		h.badRequest(w, display, "That is not a place in this folder to carry on from.")
+		h.badRequest(w, r, display, tr(r, "That is not a place in this folder to carry on from."))
 		return
 	}
 	children, more, err := h.files.ListPage(r.Context(), user, p, state.order(), after, listPageSize)
@@ -128,10 +128,10 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 	// answer is not cached either way -- render sets no-store on both -- so
 	// there is no Vary header to get wrong.
 	if r.Header.Get("HX-Request") == "true" {
-		h.renderTemplate(w, http.StatusOK, pageFiles, listFragment, v)
+		h.renderTemplate(w, r, http.StatusOK, pageFiles, listFragment, v)
 		return
 	}
-	h.render(w, http.StatusOK, pageFiles, v)
+	h.render(w, r, http.StatusOK, pageFiles, v)
 }
 
 // download streams a file.

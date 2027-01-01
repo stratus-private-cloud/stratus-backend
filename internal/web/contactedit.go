@@ -91,7 +91,7 @@ func (h *handler) newContactForm(w http.ResponseWriter, r *http.Request, user st
 		h.fail(w, r, user, err)
 		return
 	}
-	h.renderContact(w, http.StatusOK, user, book, "", withBlankRows(&contactForm{}))
+	h.renderContact(w, r, http.StatusOK, user, book, "", withBlankRows(&contactForm{}))
 }
 
 func (h *handler) editContactForm(w http.ResponseWriter, r *http.Request, user string) {
@@ -103,7 +103,7 @@ func (h *handler) editContactForm(w http.ResponseWriter, r *http.Request, user s
 	}
 	f := contactFormOf(card)
 	f.ETag = etag
-	h.renderContact(w, http.StatusOK, user, book, name, withBlankRows(f))
+	h.renderContact(w, r, http.StatusOK, user, book, name, withBlankRows(f))
 }
 
 func (h *handler) createContact(w http.ResponseWriter, r *http.Request, user string) {
@@ -122,7 +122,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 	posted := postedContact(r)
 	if add := r.PostFormValue("add"); add != "" {
 		posted.addRow(add)
-		h.renderContact(w, http.StatusOK, user, book, name, posted)
+		h.renderContact(w, r, http.StatusOK, user, book, name, posted)
 		return
 	}
 
@@ -146,7 +146,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 		switch {
 		case errors.Is(err, db.ErrNotFound):
 			posted.Changed = true
-			h.renderContact(w, http.StatusConflict, user, book, name, posted)
+			h.renderContact(w, r, http.StatusConflict, user, book, name, posted)
 			return
 		case err != nil:
 			h.fail(w, r, user, err)
@@ -157,7 +157,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 
 	shown := contactFormOf(card)
 	if !posted.check(shown) {
-		h.renderContact(w, http.StatusBadRequest, user, book, r.PathValue("name"), posted)
+		h.renderContact(w, r, http.StatusBadRequest, user, book, r.PathValue("name"), posted)
 		return
 	}
 	posted.applyTo(card, shown)
@@ -171,7 +171,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 	switch {
 	case errors.Is(err, errChanged):
 		posted.Changed = true
-		h.renderContact(w, http.StatusConflict, user, book, r.PathValue("name"), posted)
+		h.renderContact(w, r, http.StatusConflict, user, book, r.PathValue("name"), posted)
 	case err != nil:
 		h.fail(w, r, user, err)
 	default:
@@ -186,8 +186,8 @@ func (h *handler) deleteContactForm(w http.ResponseWriter, r *http.Request, user
 		h.fail(w, r, user, err)
 		return
 	}
-	h.render(w, http.StatusOK, pageUncontact, view{
-		Title: "Delete contact", User: user, Name: card.PreferredValue(vcard.FieldFormattedName),
+	h.render(w, r, http.StatusOK, pageUncontact, view{
+		Title: tr(r, "Delete contact"), User: user, Name: card.PreferredValue(vcard.FieldFormattedName),
 		Action: contactHref(contactDeletePrefix, book, name), Back: contactHref(contactEditPrefix, book, name),
 	})
 }
@@ -210,7 +210,7 @@ func (h *handler) storedContact(r *http.Request, user, book, name string) (vcard
 	return card, c.ETag, err
 }
 
-func (h *handler) renderContact(w http.ResponseWriter, status int, user, book, name string, f *contactForm) {
+func (h *handler) renderContact(w http.ResponseWriter, r *http.Request, status int, user, book, name string, f *contactForm) {
 	f.PhoneKinds, f.PlaceKinds = phoneKinds, placeKinds
 	f.Back = addressBookHref(user, book)
 	if name == "" {
@@ -219,7 +219,7 @@ func (h *handler) renderContact(w http.ResponseWriter, status int, user, book, n
 		f.Heading, f.Action = "Edit contact", contactHref(contactEditPrefix, book, name)
 		f.Delete = contactHref(contactDeletePrefix, book, name)
 	}
-	h.render(w, status, pageContact, view{Title: f.Heading, User: user, Contact: f})
+	h.render(w, r, status, pageContact, view{Title: f.Heading, User: user, Contact: f})
 }
 
 // contactFormOf is what the form shows of a card, trimmed as a post is so

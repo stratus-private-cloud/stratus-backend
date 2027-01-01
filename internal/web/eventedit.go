@@ -92,7 +92,7 @@ func (h *handler) newEventForm(w http.ResponseWriter, r *http.Request, user stri
 		}
 	}
 	f := &eventForm{StartDate: day, StartTime: "09:00", EndDate: day, EndTime: "10:00"}
-	h.renderEvent(w, http.StatusOK, user, cal, "", f)
+	h.renderEvent(w, r, http.StatusOK, user, cal, "", f)
 }
 
 func (h *handler) editEventForm(w http.ResponseWriter, r *http.Request, user string) {
@@ -108,7 +108,7 @@ func (h *handler) editEventForm(w http.ResponseWriter, r *http.Request, user str
 		return
 	}
 	f.ETag = etag
-	h.renderEvent(w, http.StatusOK, user, cal, name, f)
+	h.renderEvent(w, r, http.StatusOK, user, cal, name, f)
 }
 
 // formFor is the form for the event in stored, or for the occurrence instance
@@ -166,7 +166,7 @@ func (h *handler) saveEvent(w http.ResponseWriter, r *http.Request, user, cal, n
 		switch {
 		case errors.Is(err, db.ErrNotFound):
 			posted.Changed = true
-			h.renderEvent(w, http.StatusConflict, user, cal, name, posted)
+			h.renderEvent(w, r, http.StatusConflict, user, cal, name, posted)
 			return
 		case err != nil:
 			h.fail(w, r, user, err)
@@ -183,7 +183,7 @@ func (h *handler) saveEvent(w http.ResponseWriter, r *http.Request, user, cal, n
 
 	start, end, ok := posted.check(shown, zone)
 	if !ok {
-		h.renderEvent(w, http.StatusBadRequest, user, cal, r.PathValue("name"), posted)
+		h.renderEvent(w, r, http.StatusBadRequest, user, cal, r.PathValue("name"), posted)
 		return
 	}
 	back := monthHref(user, cal, start)
@@ -205,7 +205,7 @@ func (h *handler) saveEvent(w http.ResponseWriter, r *http.Request, user, cal, n
 	switch {
 	case errors.Is(err, errChanged):
 		posted.Changed = true
-		h.renderEvent(w, http.StatusConflict, user, cal, r.PathValue("name"), posted)
+		h.renderEvent(w, r, http.StatusConflict, user, cal, r.PathValue("name"), posted)
 	case err != nil:
 		h.fail(w, r, user, err)
 	default:
@@ -225,18 +225,18 @@ func (h *handler) deleteEventForm(w http.ResponseWriter, r *http.Request, user s
 		h.fail(w, r, user, err)
 		return
 	}
-	h.renderUnevent(w, http.StatusOK, user, cal, name, f)
+	h.renderUnevent(w, r, http.StatusOK, user, cal, name, f)
 }
 
 // renderUnevent asks before deleting an event, or one occurrence of it with
 // every occurrence offered beside it.
-func (h *handler) renderUnevent(w http.ResponseWriter, status int, user, cal, name string, f *eventForm) {
+func (h *handler) renderUnevent(w http.ResponseWriter, r *http.Request, status int, user, cal, name string, f *eventForm) {
 	q := instanceQuery(f.Instance)
 	if f.Instance != "" && f.series {
 		f.Series = eventHref(eventDeletePrefix, cal, name)
 	}
-	h.render(w, status, pageUnevent, view{
-		Title: "Delete event", User: user, Event: f,
+	h.render(w, r, status, pageUnevent, view{
+		Title: tr(r, "Delete event"), User: user, Event: f,
 		Action: eventHref(eventDeletePrefix, cal, name) + q, Back: eventHref(eventEditPrefix, cal, name) + q,
 	})
 }
@@ -309,7 +309,7 @@ func (h *handler) deleteOccurrence(w http.ResponseWriter, r *http.Request, user,
 	switch {
 	case errors.Is(err, errChanged):
 		f.Changed = true
-		h.renderUnevent(w, http.StatusConflict, user, cal, name, f)
+		h.renderUnevent(w, r, http.StatusConflict, user, cal, name, f)
 	case err != nil:
 		h.fail(w, r, user, err)
 	default:
@@ -351,7 +351,7 @@ func (h *handler) storedEvent(r *http.Request, user, cal, name string) (*ical.Ca
 	return stored, o.ETag, err
 }
 
-func (h *handler) renderEvent(w http.ResponseWriter, status int, user, cal, name string, f *eventForm) {
+func (h *handler) renderEvent(w http.ResponseWriter, r *http.Request, status int, user, cal, name string, f *eventForm) {
 	f.Zone = time.Now().In(h.zone()).Format("MST")
 	f.Back = calendarHref(user, cal)
 	if d, err := time.ParseInLocation(time.DateOnly, f.StartDate, h.zone()); err == nil {
@@ -367,7 +367,7 @@ func (h *handler) renderEvent(w http.ResponseWriter, status int, user, cal, name
 			f.Series = eventHref(eventEditPrefix, cal, name)
 		}
 	}
-	h.render(w, status, pageEvent, view{Title: f.Heading, User: user, Event: f})
+	h.render(w, r, status, pageEvent, view{Title: f.Heading, User: user, Event: f})
 }
 
 func newEvent() *ical.Calendar {

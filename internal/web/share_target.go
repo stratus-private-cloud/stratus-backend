@@ -78,7 +78,7 @@ var shareExt = map[string]string{
 func (h *handler) shareTarget(w http.ResponseWriter, r *http.Request, user string) {
 	parts, err := r.MultipartReader()
 	if err != nil {
-		h.badRequest(w, user, "That was not something to share.")
+		h.badRequest(w, r, user, tr(r, "That was not something to share."))
 		return
 	}
 
@@ -96,7 +96,7 @@ func (h *handler) shareTarget(w http.ResponseWriter, r *http.Request, user strin
 			break
 		}
 		if err != nil {
-			h.badRequest(w, user, "What was shared did not arrive whole.")
+			h.badRequest(w, r, user, tr(r, "What was shared did not arrive whole."))
 			return
 		}
 		if part.FormName() != shareField {

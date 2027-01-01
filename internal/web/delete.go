@@ -22,7 +22,7 @@ func (h *handler) deleteForm(w http.ResponseWriter, r *http.Request, user string
 		return
 	}
 	v := view{
-		Title: "Delete", User: user,
+		Title: tr(r, "Delete"), User: user,
 		Name: path.Base(target), IsDir: f.IsDir,
 		Action: link(deletePrefix, target), Back: href(db.ParentOf(target)),
 		Kept: h.keptDays(),
@@ -34,7 +34,7 @@ func (h *handler) deleteForm(w http.ResponseWriter, r *http.Request, user string
 	if n := q.Get(nextParam); n != "" {
 		v.Next = safeNext(n)
 	}
-	h.render(w, http.StatusOK, pageDelete, v)
+	h.render(w, r, http.StatusOK, pageDelete, v)
 }
 
 // nextParam and cancelParam are a delete asked from somewhere other than the
@@ -85,8 +85,8 @@ func (h *handler) removeSelected(w http.ResponseWriter, r *http.Request, user st
 	}
 
 	if r.PostForm.Get("confirm") == "" {
-		h.render(w, http.StatusOK, pageDelete, view{
-			Title: "Delete", User: user,
+		h.render(w, r, http.StatusOK, pageDelete, view{
+			Title: tr(r, "Delete"), User: user,
 			Names: names, Action: link(selectedPrefix, dir), Back: href(dir),
 			Kept: h.keptDays(),
 		})
@@ -113,7 +113,7 @@ func (h *handler) selection(w http.ResponseWriter, r *http.Request, user string)
 		return "", nil, nil, false
 	}
 	if err = r.ParseForm(); err != nil {
-		h.badRequest(w, user, "That is not a selection.")
+		h.badRequest(w, r, user, tr(r, "That is not a selection."))
 		return "", nil, nil, false
 	}
 	names := r.PostForm["name"]
@@ -121,7 +121,7 @@ func (h *handler) selection(w http.ResponseWriter, r *http.Request, user string)
 	for _, name := range names {
 		target, perr := toPath(path.Join(dir, name))
 		if perr != nil || name == "" || strings.Contains(name, "/") || db.ParentOf(target) != dir {
-			h.badRequest(w, user, "That is not a selection in this folder.")
+			h.badRequest(w, r, user, tr(r, "That is not a selection in this folder."))
 			return "", nil, nil, false
 		}
 		targets = append(targets, target)

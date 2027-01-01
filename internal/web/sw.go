@@ -91,6 +91,6 @@ func (h *handler) worker(w http.ResponseWriter, _ *http.Request) {
 // offline is the page a navigation gets when the server cannot be reached. It
 // is in front of the session because that is the only state it is ever shown
 // in: no network, and therefore nothing to check a cookie against.
-func (h *handler) offline(w http.ResponseWriter, _ *http.Request) {
-	h.render(w, http.StatusOK, pageOffline, view{Title: "Offline"})
+func (h *handler) offline(w http.ResponseWriter, r *http.Request) {
+	h.render(w, r, http.StatusOK, pageOffline, view{Title: tr(r, "Offline")})
 }

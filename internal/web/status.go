@@ -117,7 +117,7 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request, user string) {
 	}
 
 	v := view{
-		Title:     "Status",
+		Title:     tr(r, "Status"),
 		User:      user,
 		Counts:    counts,
 		Percent:   percent(counts),
@@ -147,10 +147,10 @@ func (h *handler) status(w http.ResponseWriter, r *http.Request, user string) {
 	}
 
 	if r.Header.Get("HX-Request") == "true" {
-		h.renderTemplate(w, http.StatusOK, pageStatus, countsFragment, v)
+		h.renderTemplate(w, r, http.StatusOK, pageStatus, countsFragment, v)
 		return
 	}
-	h.render(w, http.StatusOK, pageStatus, v)
+	h.render(w, r, http.StatusOK, pageStatus, v)
 }
 
 // contentOf is what the page says about reading photographs' content, and nil

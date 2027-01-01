@@ -126,7 +126,7 @@ func (h *handler) addressBook(w http.ResponseWriter, r *http.Request, user, name
 			})
 		}
 	}
-	h.render(w, http.StatusOK, pageContacts, view{Title: cv.Name, User: user, Contacts: cv})
+	h.render(w, r, http.StatusOK, pageContacts, view{Title: cv.Name, User: user, Contacts: cv})
 }
 
 // contactRowOf is what a list says about one contact: enough to reach them.

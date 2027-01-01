@@ -28,7 +28,7 @@ func (h *handler) newFolder(w http.ResponseWriter, r *http.Request, user string)
 	name := baseName(r.PostFormValue("name"))
 	switch name {
 	case ".", "..", "/":
-		h.badRequest(w, user, "A folder needs a name.")
+		h.badRequest(w, r, user, tr(r, "A folder needs a name."))
 		return
 	}
 	target := path.Join(parent, name)

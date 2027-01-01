@@ -208,7 +208,7 @@ func (h *handler) calendarMonth(w http.ResponseWriter, r *http.Request, user, na
 			})
 		}
 	}
-	h.render(w, http.StatusOK, pageCalendar, view{Title: cv.Name, User: user, Calendar: cv})
+	h.render(w, r, http.StatusOK, pageCalendar, view{Title: cv.Name, User: user, Calendar: cv})
 }
 
 // weekdays are the grid's headings, from the day the week starts on.
