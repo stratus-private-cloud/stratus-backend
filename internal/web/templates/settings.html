@@ -5,7 +5,7 @@
 {{define "content" -}}
 <div class="row justify-content-center">
   <div class="col-12 col-lg-8">
-    <h1 class="h4">Settings</h1>
+    <h1 class="h4">{{t "Settings"}}</h1>
     {{if .Notice}}<div class="alert alert-success py-2" role="status">{{.Notice}}</div>{{end}}
     {{if .Error}}<div class="alert alert-danger py-2" role="alert">{{.Error}}</div>{{end}}
     <form method="post" action="/settings">
@@ -15,45 +15,45 @@
            characters whatever the password is, and has no name, so it is
            neither posted nor something a look at the HTML gives away. */}}
       <div class="card mb-3">
-        <div class="card-header fw-semibold">Account</div>
+        <div class="card-header fw-semibold">{{t "Account"}}</div>
         <div class="card-body">
           <label class="form-label mb-1" for="STRATUS_PASSWORD"><code>STRATUS_PASSWORD</code></label>
           <input class="form-control" id="STRATUS_PASSWORD" type="password" value="************" readonly disabled
                  autocomplete="off" aria-describedby="STRATUS_PASSWORD-help">
           <div id="STRATUS_PASSWORD-help" class="form-text">
-            The password for every way in: this page, WebDAV, CalDAV, OpenSubsonic.
-            <span class="badge text-bg-secondary">set by the environment</span>
+            {{t "The password for every way in: this page, WebDAV, CalDAV, OpenSubsonic."}}
+            <span class="badge text-bg-secondary">{{t "set by the environment"}}</span>
           </div>
           {{if .PasskeysOn}}
           <div class="d-flex align-items-center gap-3 mt-3 pt-3 border-top">
             <div class="flex-grow-1">
-              <div class="fw-semibold">Passkeys</div>
-              <div class="form-text mt-0">Sign in to these pages with a passkey instead of the password.</div>
+              <div class="fw-semibold">{{t "Passkeys"}}</div>
+              <div class="form-text mt-0">{{t "Sign in to these pages with a passkey instead of the password."}}</div>
             </div>
-            <a class="btn btn-outline-secondary btn-sm text-nowrap" href="/settings/passkeys">Manage passkeys</a>
+            <a class="btn btn-outline-secondary btn-sm text-nowrap" href="/settings/passkeys">{{t "Manage passkeys"}}</a>
           </div>
           {{end}}
         </div>
       </div>
       {{range .Settings}}
       <div class="card mb-3">
-        <div class="card-header fw-semibold">{{.Name}}</div>
+        <div class="card-header fw-semibold">{{t .Name}}</div>
         <div class="card-body">
           {{range .Fields}}
           <div class="mb-3">
             <label class="form-label mb-1" for="{{.Key}}"><code>{{.Key}}</code></label>
             {{if .Fixed}}
             <div class="input-group">{{with .Under}}<span class="input-group-text">{{.}}</span>{{end}}
-              <input class="form-control" id="{{.Key}}" type="text" value="{{.Value}}" placeholder="{{if .Derived}}not made yet{{else}}not set{{end}}" readonly disabled aria-describedby="{{.Key}}-help">
+              <input class="form-control" id="{{.Key}}" type="text" value="{{.Value}}" placeholder="{{if .Derived}}{{t "not made yet"}}{{else}}{{t "not set"}}{{end}}" readonly disabled aria-describedby="{{.Key}}-help">
             </div>
-            <div id="{{.Key}}-help" class="form-text">{{.Help}}{{if not .Derived}} <span class="badge text-bg-secondary">set by the environment</span>{{end}}</div>
+            <div id="{{.Key}}-help" class="form-text">{{t .Help}}{{if not .Derived}} <span class="badge text-bg-secondary">{{t "set by the environment"}}</span>{{end}}</div>
             {{else if .Choices}}
             <select class="form-select{{if .Error}} is-invalid{{end}}" id="{{.Key}}" name="{{.Key}}" aria-describedby="{{.Key}}-help">
-              <option value=""{{if not .Value}} selected{{end}}>default ({{.Default}})</option>
+              <option value=""{{if not .Value}} selected{{end}}>{{t "default (%s)" .Default}}</option>
               {{$v := .Value}}{{range .Choices}}<option value="{{.}}"{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}
             </select>
-            {{if .Error}}<div class="invalid-feedback">{{.Error}}</div>{{end}}
-            <div id="{{.Key}}-help" class="form-text">{{.Help}}</div>
+            {{if .Error}}<div class="invalid-feedback">{{t .Error}}</div>{{end}}
+            <div id="{{.Key}}-help" class="form-text">{{t .Help}}</div>
             {{else}}
             {{/* A path inside something says what it is under in front of
                  the field so nobody types it twice. The feedback is
@@ -61,16 +61,16 @@
             <div class="input-group{{if .Error}} has-validation{{end}}">{{with .Under}}<span class="input-group-text">{{.}}</span>{{end}}
               <input class="form-control{{if .Error}} is-invalid{{end}}" id="{{.Key}}" name="{{.Key}}" type="text"
                      value="{{.Value}}" placeholder="{{.Default}}" autocomplete="off" aria-describedby="{{.Key}}-help">
-              {{if .Error}}<div class="invalid-feedback">{{.Error}}</div>{{end}}
+              {{if .Error}}<div class="invalid-feedback">{{t .Error}}</div>{{end}}
             </div>
-            <div id="{{.Key}}-help" class="form-text">{{.Help}} Default: <code>{{.Default}}</code>.</div>
+            <div id="{{.Key}}-help" class="form-text">{{t .Help}} {{th "Default: %s." (code .Default)}}</div>
             {{end}}
           </div>
           {{end}}
         </div>
       </div>
       {{end}}
-      <button class="btn btn-primary" type="submit">Save</button>
+      <button class="btn btn-primary" type="submit">{{t "Save"}}</button>
     </form>
   </div>
 </div>

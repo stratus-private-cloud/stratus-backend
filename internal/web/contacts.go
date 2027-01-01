@@ -104,6 +104,12 @@ func (h *handler) addressBook(w http.ResponseWriter, r *http.Request, user, name
 		}
 		row := c.row
 		row.Edit = contactHref(contactEditPrefix, name, c.name)
+		// A copy: contactsOf keeps the row for the next request, which may be
+		// in another language.
+		row.Phones = slices.Clone(row.Phones)
+		for i := range row.Phones {
+			row.Phones[i].Kind = kindWord(r, row.Phones[i].Kind)
+		}
 		rows = append(rows, row)
 	}
 	slices.SortStableFunc(rows, func(a, b contactRow) int {

@@ -111,15 +111,21 @@ func uploadType(declared, target string) string {
 	return "application/octet-stream"
 }
 
-// uploaded reads the count the redirect above carries. It is a number or it is
+// added reads the count the redirect above carries. It is a number or it is
 // nothing: the query string belongs to whoever typed the URL.
-func uploaded(raw string) string {
+func added(raw string) int {
 	n, err := strconv.Atoi(raw)
 	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
+// arrived is what the listing says about that count, in the request's language.
+func arrived(r *http.Request) string {
+	n := added(r.URL.Query().Get("added"))
+	if n == 0 {
 		return ""
 	}
-	if n == 1 {
-		return "1 file uploaded."
-	}
-	return strconv.Itoa(n) + " files uploaded."
+	return trn(r, "%d file uploaded.", "%d files uploaded.", n)
 }

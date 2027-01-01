@@ -1,25 +1,26 @@
 {{define "content" -}}
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
-    <h1 class="h4">Delete event</h1>
+    <h1 class="h4">{{t "Delete event"}}</h1>
     {{if .Event.Changed}}<div class="alert alert-warning py-2" role="alert">
-      This event was changed somewhere else since this page was opened, so nothing was deleted.
+      {{t "This event was changed somewhere else since this page was opened, so nothing was deleted."}}
     </div>{{end}}
     <div class="card card-body">
       <p class="mb-3">
-        {{if .Event.Instance}}Delete <strong>{{.Event.Summary}}</strong> on {{.Event.StartDate}}
-        {{- if .Event.Series}}, or every occurrence of it{{end}}? Either is deleted for good,
-        {{- else}}<strong>{{.Event.Summary}}</strong>{{if .Event.Repeats}}, every occurrence of it,{{end}} will be deleted for good,{{end}}
-        here and on every device that syncs this calendar. Calendars have no trash.
+        {{if .Event.Instance}}{{if .Event.Series}}{{th "Delete %s on %s, or every occurrence of it? Either is deleted for good," (b .Event.Summary) .Event.StartDate}}
+        {{- else}}{{th "Delete %s on %s? Either is deleted for good," (b .Event.Summary) .Event.StartDate}}{{end}}
+        {{- else if .Event.Repeats}}{{th "%s, every occurrence of it, will be deleted for good," (b .Event.Summary)}}
+        {{- else}}{{th "%s will be deleted for good," (b .Event.Summary)}}{{end}}
+        {{t "here and on every device that syncs this calendar. Calendars have no trash."}}
       </p>
       <div class="d-flex flex-wrap gap-2">
         <form method="post" action="{{.Action}}">
-          <button class="btn btn-danger" type="submit">{{if .Event.Instance}}Delete this occurrence{{else}}Delete{{end}}</button>
+          <button class="btn btn-danger" type="submit">{{if .Event.Instance}}{{t "Delete this occurrence"}}{{else}}{{t "Delete"}}{{end}}</button>
         </form>
         {{with .Event.Series}}<form method="post" action="{{.}}">
-          <button class="btn btn-outline-danger" type="submit">Delete every occurrence</button>
+          <button class="btn btn-outline-danger" type="submit">{{t "Delete every occurrence"}}</button>
         </form>{{end}}
-        <a class="btn btn-outline-secondary" href="{{.Back}}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{.Back}}">{{t "Cancel"}}</a>
       </div>
     </div>
   </div>

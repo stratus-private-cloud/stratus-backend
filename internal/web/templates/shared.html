@@ -1,9 +1,9 @@
 {{define "content" -}}
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
-    <h1 class="h4">Link to {{.Name}}</h1>
+    <h1 class="h4">{{t "Link to %s" .Name}}</h1>
     <div class="card card-body">
-      <label class="form-label" for="link">Anybody with this can open it</label>
+      <label class="form-label" for="link">{{t "Anybody with this can open it"}}</label>
       <div class="input-group">
         <input class="form-control font-monospace" id="link" type="text"
                value="{{.Link}}" readonly autofocus>
@@ -16,12 +16,11 @@
       </div>
 
       <p class="text-body-secondary small mt-3 mb-0">
-        {{if .Expires}}It stops working on {{.Expires}}.{{else}}It works until
-        the password changes.{{end}}
+        {{if .Expires}}{{t "It stops working on %s." .Expires}}{{else}}{{t "It works until the password changes."}}{{end}}
       </p>
 
       <div class="d-flex gap-2 mt-3">
-        <a class="btn btn-outline-secondary" href="{{.Back}}">Done</a>
+        <a class="btn btn-outline-secondary" href="{{.Back}}">{{t "Done"}}</a>
       </div>
     </div>
   </div>

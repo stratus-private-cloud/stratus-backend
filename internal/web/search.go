@@ -121,7 +121,7 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request, user string) {
 		}
 	}
 	if only == "" || only == inEvents {
-		v.FoundEvents = h.findEvents(r.Context(), user, term)
+		v.FoundEvents = h.findEvents(r, user, term)
 		v.SearchesEvents = h.calendars != nil
 		if only == "" && len(v.FoundEvents) > searchCollectionLimit {
 			v.FoundEvents, v.MoreEvents = v.FoundEvents[:searchCollectionLimit], searchResumed(term, inEvents, "")

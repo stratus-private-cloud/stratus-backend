@@ -12,7 +12,7 @@
     </a>
     {{end}}
   </div>
-  <a href="/people/" class="btn btn-sm btn-outline-secondary rounded-pill flex-shrink-0 text-nowrap">All people {{template "sym" "\ue5cc"}}</a>
+  <a href="/people/" class="btn btn-sm btn-outline-secondary rounded-pill flex-shrink-0 text-nowrap">{{t "All people"}} {{template "sym" "\ue5cc"}}</a>
 </div>
 {{end}}{{end}}
 {{if .Tiles}}
@@ -22,7 +22,7 @@
 {{else}}
 <div class="card">
   <div class="card-body text-body-secondary">
-    {{.Empty}} — see <a href="/status">Status</a> for how far the reading has got.
+    {{th "%s — see %s for how far the reading has got." .Empty (a "/status" (t "Status"))}}
   </div>
 </div>
 {{end}}
@@ -41,7 +41,7 @@
 {{/* A link a browser with no JavaScript follows, and the trigger htmx swaps
      out for the next page when it scrolls into view: the same URL either way. */}}
 <div class="col-12 text-center py-3" hx-get="{{.NextPage}}" hx-trigger="revealed" hx-swap="outerHTML">
-  <a href="{{.NextPage}}" class="link-secondary small text-decoration-none">Older photos</a>
+  <a href="{{.NextPage}}" class="link-secondary small text-decoration-none">{{t "Older photos"}}</a>
 </div>
 {{end}}
 {{- end}}

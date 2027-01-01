@@ -216,7 +216,7 @@ type deletion struct {
 	// In is the folder it was in, empty at the root, so that two deletions of
 	// the same name are told apart.
 	In      string
-	Files   int64
+	Files   int
 	Size    string
 	When    string
 	Destroy string
@@ -230,17 +230,17 @@ func deletions(batches []db.TrashBatch) []deletion {
 			ID:      b.ID,
 			Name:    path.Base(b.Root),
 			In:      db.ParentOf(b.Root),
-			Files:   b.Files,
+			Files:   int(b.Files),
 			Size:    humanBytes(b.Bytes),
 			When:    b.DeletedAt.Format("2006-01-02 15:04"),
 			Destroy: destroyPrefix + url.PathEscape(b.ID),
 			Restore: restorePrefix + url.PathEscape(b.ID),
 		}
 		// A sweep's batch has no root, because nothing in it has a path. It
-		// is named by what it is and offers no way back: the name was in the
-		// index that went wrong.
+		// is named by what it is, which the page says in its own language,
+		// and offers no way back: the name was in the index that went wrong.
 		if b.Root == "" {
-			row.Name = "found by the sweep"
+			row.Name = ""
 			row.Restore = ""
 		}
 		out = append(out, row)

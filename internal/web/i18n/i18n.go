@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Default is the language the sources are written in and the one a request
@@ -233,7 +235,12 @@ func (l *Lang) Time(t time.Time, layout string) string {
 	if l.names == nil {
 		return s
 	}
-	return l.names.Replace(s)
+	// A date that begins with a name is a heading or stands alone wherever
+	// one is written here, and a language that writes its months small still
+	// begins those with a capital.
+	s = l.names.Replace(s)
+	first, size := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(first)) + s[size:]
 }
 
 // Sentences are the English sentences this language has words for, and its

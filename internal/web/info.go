@@ -48,10 +48,10 @@ func (h *handler) info(w http.ResponseWriter, r *http.Request, user string) {
 		Name:  path.Base(target),
 		Href:  href(target),
 		Back:  href(db.ParentOf(target)),
-		Facts: fileFacts(f),
+		Facts: fileFacts(r, f),
 	}
 	if f.IsDir {
-		iv.Note = "A folder is a row and nothing else: there are no bytes here for the indexer to read."
+		iv.Note = tr(r, "A folder is a row and nothing else: there are no bytes here for the indexer to read.")
 	} else {
 		iv.Media, iv.Note = h.extracted(r, f)
 	}
@@ -75,39 +75,38 @@ func (h *handler) extracted(r *http.Request, f db.File) ([]fact, string) {
 	m, err := h.indexing.Index.MediaByFile(r.Context(), f.ID)
 	switch {
 	case errors.Is(err, db.ErrNotFound):
-		return nil, "Nothing has read this file yet. The indexer works in the background; /status says how far it has got."
+		return nil, tr(r, "Nothing has read this file yet. The indexer works in the background; /status says how far it has got.")
 	case err != nil:
 		// The judgement the listing's marks make, for the same reason: this is
 		// half a page about a file, and refusing to render the half that came
 		// out of the file row would be the worse page.
 		slog.ErrorContext(r.Context(), "reading what was indexed", "path", f.Path, "err", err)
-		return nil, "What the indexer found could not be read just now."
+		return nil, tr(r, "What the indexer found could not be read just now.")
 	case m.ETag != f.ETag:
-		return nil, "This file has been replaced since it was read, so what was extracted describes bytes that are gone. It is queued to be read again."
+		return nil, tr(r, "This file has been replaced since it was read, so what was extracted describes bytes that are gone. It is queued to be read again.")
 	case !m.Indexed():
-		return nil, unreadable(m)
+		return nil, unreadable(r, m)
 	case m.Version < media.Version:
-		return mediaFacts(m), fmt.Sprintf(
-			"Read by extractor %d, where this build has %d: it is queued to be read again, and may have more to say afterwards.",
+		return mediaFacts(r, m), tr(r, "Read by extractor %d, where this build has %d: it is queued to be read again, and may have more to say afterwards.",
 			m.Version, media.Version)
 	case m.Kind == db.KindOther:
 		// After the version, deliberately: a file is filed by its first bytes
 		// now, and the kind a better extractor gives it is exactly what #146
 		// was about -- a camcorder's recording that had been "other" since the
 		// day it arrived.
-		return mediaFacts(m), "There is nothing in a file of this kind for the indexer to extract."
+		return mediaFacts(r, m), tr(r, "There is nothing in a file of this kind for the indexer to extract.")
 	}
-	return mediaFacts(m), ""
+	return mediaFacts(r, m), ""
 }
 
 // unreadable says what happened to a file nothing could parse, and whether
 // anything will try again -- which is the difference between a verdict on the
 // file and a verdict on our reach (#157).
-func unreadable(m db.Media) string {
+func unreadable(r *http.Request, m db.Media) string {
 	if m.RetryAt.IsZero() {
-		return "Nothing could be extracted from this file: " + m.Error
+		return tr(r, "Nothing could be extracted from this file: %s", m.Error)
 	}
-	return "Reading this file did not work: " + m.Error + ". It will be tried again after " + when(m.RetryAt) + "."
+	return tr(r, "Reading this file did not work: %s. It will be tried again after %s.", m.Error, when(r, m.RetryAt))
 }
 
 // fact is one line of the page: everything is already rendered, so the template
@@ -134,72 +133,72 @@ func (f *facts) add(label, value string) {
 
 // fileFacts is what the file row itself says, which is all there is for
 // anything the indexer does not read.
-func fileFacts(f db.File) []fact {
+func fileFacts(r *http.Request, f db.File) []fact {
 	var out facts
 	if f.IsDir {
-		out.add("Modified", when(f.MTime))
+		out.add(tr(r, "Modified"), when(r, f.MTime))
 		return out
 	}
-	out.add("Type", f.MIMEType)
-	out.add("Size", humanBytes(f.Size)+" ("+strconv.FormatInt(f.Size, 10)+" bytes)")
-	out.add("Modified", when(f.MTime))
-	out.add("ETag", f.ETag)
+	out.add(tr(r, "Type"), f.MIMEType)
+	out.add(tr(r, "Size"), tr(r, "%s (%d bytes)", humanBytes(f.Size), f.Size))
+	out.add(tr(r, "Modified"), when(r, f.MTime))
+	out.add(tr(r, "ETag"), f.ETag)
 	return out
 }
 
 // mediaFacts is the extracted half, by kind. A kind with no extractor of its
 // own still says when it was looked at, which is what tells "there was nothing
 // in it" from "nothing has been near it".
-func mediaFacts(m db.Media) []fact {
+func mediaFacts(r *http.Request, m db.Media) []fact {
 	var out facts
 	switch m.Kind {
 	case db.KindImage:
-		out.add("Taken", when(m.TakenAt))
-		out.add("Dimensions", dimensions(m.Width, m.Height))
-		out.add("Camera", m.Camera)
+		out.add(tr(r, "Taken"), when(r, m.TakenAt))
+		out.add(tr(r, "Dimensions"), dimensions(m.Width, m.Height))
+		out.add(tr(r, "Camera"), m.Camera)
 		if m.GPS != nil {
 			if p, ok := places.Nearest(m.GPS.Latitude, m.GPS.Longitude); ok {
-				out.add("Place", p.String())
+				out.add(tr(r, "Place"), p.String())
 			}
-			out = append(out, fact{Label: "Location", Value: coordinates(m.GPS), Href: mapOf(m.GPS)})
+			out = append(out, fact{Label: tr(r, "Location"), Value: coordinates(m.GPS), Href: mapOf(m.GPS)})
 		}
 	case db.KindAudio:
-		out.add("Duration", duration(m.DurationMS))
-		out.add("Codec", codec(m.Codec, m.CodecProfile, 0))
-		out.add("Bitrate", bitrate(m.Bitrate))
-		out.add("Sample rate", sampleRate(m.SampleRate))
-		out.add("Channels", channels(m.Channels))
-		out.add("Bit depth", bitDepth(m.BitDepth))
-		out.add("Title", m.Title)
-		out.add("Artist", m.Artist)
-		out.add("Album", m.Album)
-		out.add("Album artist", otherName(m.AlbumArtist, m.Artist))
-		out.add("Genre", m.Genre)
-		out.add("Track", count(m.TrackNo))
-		out.add("Disc", count(m.DiscNo))
-		out.add("Year", count(m.Year))
+		out.add(tr(r, "Duration"), duration(m.DurationMS))
+		out.add(tr(r, "Codec"), codec(m.Codec, m.CodecProfile, 0))
+		out.add(tr(r, "Bitrate"), bitrate(m.Bitrate))
+		out.add(tr(r, "Sample rate"), sampleRate(m.SampleRate))
+		out.add(tr(r, "Channels"), channels(r, m.Channels))
+		out.add(tr(r, "Bit depth"), bitDepth(m.BitDepth))
+		out.add(tr(r, "Title"), m.Title)
+		out.add(tr(r, "Artist"), m.Artist)
+		out.add(tr(r, "Album"), m.Album)
+		out.add(tr(r, "Album artist"), otherName(m.AlbumArtist, m.Artist))
+		out.add(tr(r, "Genre"), m.Genre)
+		out.add(tr(r, "Track"), count(m.TrackNo))
+		out.add(tr(r, "Disc"), count(m.DiscNo))
+		out.add(tr(r, "Year"), count(m.Year))
 	case db.KindVideo:
-		out.add("Duration", duration(m.DurationMS))
-		out.add("Dimensions", dimensions(m.Width, m.Height))
-		out.add("Recorded", when(m.TakenAt))
-		out.add("Picture", codec(m.Codec, m.CodecProfile, m.Level))
-		out.add("Frame rate", frameRate(m.FrameRate))
-		out.add("Bitrate", bitrate(m.Bitrate))
-		out.add("Bit depth", bitDepth(m.BitDepth))
-		out.add("Colour", colour(m))
-		out.add("Sound", sound(m))
+		out.add(tr(r, "Duration"), duration(m.DurationMS))
+		out.add(tr(r, "Dimensions"), dimensions(m.Width, m.Height))
+		out.add(tr(r, "Recorded"), when(r, m.TakenAt))
+		out.add(tr(r, "Picture"), codec(m.Codec, m.CodecProfile, m.Level))
+		out.add(tr(r, "Frame rate"), frameRate(m.FrameRate))
+		out.add(tr(r, "Bitrate"), bitrate(m.Bitrate))
+		out.add(tr(r, "Bit depth"), bitDepth(m.BitDepth))
+		out.add(tr(r, "Colour"), colour(m))
+		out.add(tr(r, "Sound"), sound(r, m))
 	}
-	out.add("Read", when(m.IndexedAt))
+	out.add(tr(r, "Read"), when(r, m.IndexedAt))
 	return out
 }
 
 // when is a time somebody reads, and nothing at all for the zero one -- which
 // is not a time but the absence of one.
-func when(t time.Time) string {
+func when(r *http.Request, t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.Format("2 January 2006, 15:04")
+	return dated(r, t, "2 January 2006, 15:04")
 }
 
 func dimensions(w, h int) string {
@@ -266,7 +265,7 @@ func frameRate(per1000s int) string {
 	return strconv.FormatFloat(float64(per1000s)/1000, 'f', -1, 64) + " fps"
 }
 
-func channels(n int) string {
+func channels(r *http.Request, n int) string {
 	switch n {
 	case 0:
 		return ""
@@ -275,7 +274,7 @@ func channels(n int) string {
 	case 2:
 		return "stereo"
 	default:
-		return strconv.Itoa(n) + " channels"
+		return tr(r, "%d channels", n)
 	}
 }
 
@@ -303,9 +302,9 @@ func colour(m db.Media) string {
 
 // sound is a video's audio track, which is the half that most often needs a
 // transcode while the picture does not.
-func sound(m db.Media) string {
+func sound(r *http.Request, m db.Media) string {
 	parts := make([]string, 0, 3)
-	for _, p := range []string{m.AudioCodec, channels(m.Channels), sampleRate(m.SampleRate)} {
+	for _, p := range []string{m.AudioCodec, channels(r, m.Channels), sampleRate(m.SampleRate)} {
 		if p != "" {
 			parts = append(parts, p)
 		}

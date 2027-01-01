@@ -155,13 +155,13 @@ type column struct {
 // not starts in the direction somebody means by it -- names from A, sizes from
 // the largest, dates from the most recent -- because "sort by modified" is
 // never a request to see 2019 first.
-func columns(here string, l listing, token string) []column {
+func columns(r *http.Request, here string, l listing, token string) []column {
 	labels := []struct{ key, label, class string }{
-		{"name", "Name", ""},
-		{"size", "Size", "text-end"},
+		{"name", tr(r, "Name"), ""},
+		{"size", tr(r, "Size"), "text-end"},
 		// The modified column is the one a narrow screen drops, so its heading
 		// goes with it.
-		{"modified", "Modified", "text-end d-none d-sm-table-cell"},
+		{"modified", tr(r, "Modified"), "text-end d-none d-sm-table-cell"},
 	}
 	out := make([]column, 0, len(labels))
 	for _, c := range labels {

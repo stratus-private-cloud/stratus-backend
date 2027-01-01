@@ -1,13 +1,12 @@
 {{define "content" -}}
 {{with .People}}
-<h1 class="h4 mb-3">People</h1>
+<h1 class="h4 mb-3">{{t "People"}}</h1>
 {{if .Off}}
 <div class="card card-body text-body-secondary">
-  Faces are off. Turning them on in <a href="/settings">Settings</a> finds the faces in your photographs and groups
-  them into people, on this machine; turning them off again deletes every face and every name.
+  {{th "Faces are off. Turning them on in %s finds the faces in your photographs and groups them into people, on this machine; turning them off again deletes every face and every name." (a "/settings" (t "Settings"))}}
 </div>
 {{else if .Missing}}
-<div class="card card-body text-body-secondary">Faces are on, but <code>stratus-embed</code> is not installed, so nothing reads them.</div>
+<div class="card card-body text-body-secondary">{{th "Faces are on, but %s is not installed, so nothing reads them." (code "stratus-embed")}}</div>
 {{else}}
 {{if .State}}<p class="text-body-secondary small">{{.State}}.</p>{{end}}
 {{if .People}}
@@ -24,8 +23,7 @@
 </div>
 {{else}}
 <div class="card card-body text-body-secondary">
-  Nobody yet. Somebody appears here once their face is in three photographs, and the photographs are read in the
-  background, newest first: <a href="/status">Status</a> says how far that has got.
+  {{th "Nobody yet. Somebody appears here once their face is in three photographs, and the photographs are read in the background, newest first: %s says how far that has got." (a "/status" (t "Status"))}}
 </div>
 {{end}}
 {{end}}

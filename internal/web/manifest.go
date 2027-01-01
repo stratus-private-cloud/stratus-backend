@@ -183,37 +183,45 @@ type webManifest struct {
 
 // shortcuts are the bar's own Gallery menu said a second time, where a
 // launcher can read it (#311). Four, because four is what Android shows.
-var shortcuts = []manifestShortcut{
-	{Name: "Files", Description: "Browse the tree", URL: "/files/", glyph: "files"},
-	{Name: "Photos", Description: "Photographs by the month they were taken", URL: "/photos/", glyph: "photos"},
-	{Name: "Videos", Description: "Films by the month they were taken", URL: "/videos/", glyph: "videos"},
-	{Name: "Music", Description: "Artists and their albums", URL: "/music/", glyph: "music"},
+func shortcuts(r *http.Request) []manifestShortcut {
+	return []manifestShortcut{
+		{Name: tr(r, "Files"), Description: tr(r, "Browse the tree"), URL: "/files/", glyph: "files"},
+		{Name: tr(r, "Photos"), Description: tr(r, "Photographs by the month they were taken"), URL: "/photos/", glyph: "photos"},
+		{Name: tr(r, "Videos"), Description: tr(r, "Films by the month they were taken"), URL: "/videos/", glyph: "videos"},
+		{Name: tr(r, "Music"), Description: tr(r, "Artists and their albums"), URL: "/music/", glyph: "music"},
+	}
 }
 
 // screenshots are JPEG rather than PNG, which is a decision about the size of
 // this binary: a picture of a photo library is a photograph, and the gallery
 // one is 1.1 MB as a PNG against 151 KB here. Six of them as PNG would have
 // moved the budget in scripts/smoke.sh on their own.
-var screenshots = []manifestShot{
-	{"/static/stratus/screens/files-wide.jpg", "1280x800", "image/jpeg", "wide", "A folder, with what is in it"},
-	{"/static/stratus/screens/photos-wide.jpg", "1280x800", "image/jpeg", "wide", "Photographs by the month they were taken"},
-	{"/static/stratus/screens/music-wide.jpg", "1280x800", "image/jpeg", "wide", "An album, read from the tags"},
-	{"/static/stratus/screens/files-narrow.jpg", "412x915", "image/jpeg", "narrow", "A folder, with what is in it"},
-	{"/static/stratus/screens/photos-narrow.jpg", "412x915", "image/jpeg", "narrow", "Photographs by the month they were taken"},
-	{"/static/stratus/screens/music-narrow.jpg", "412x915", "image/jpeg", "narrow", "An album, read from the tags"},
+//
+// The pictures themselves are of the English pages whatever language their
+// labels are read out in.
+func screenshots(r *http.Request) []manifestShot {
+	files, photos, music := tr(r, "A folder, with what is in it"), tr(r, "Photographs by the month they were taken"), tr(r, "An album, read from the tags")
+	return []manifestShot{
+		{"/static/stratus/screens/files-wide.jpg", "1280x800", "image/jpeg", "wide", files},
+		{"/static/stratus/screens/photos-wide.jpg", "1280x800", "image/jpeg", "wide", photos},
+		{"/static/stratus/screens/music-wide.jpg", "1280x800", "image/jpeg", "wide", music},
+		{"/static/stratus/screens/files-narrow.jpg", "412x915", "image/jpeg", "narrow", files},
+		{"/static/stratus/screens/photos-narrow.jpg", "412x915", "image/jpeg", "narrow", photos},
+		{"/static/stratus/screens/music-narrow.jpg", "412x915", "image/jpeg", "narrow", music},
+	}
 }
 
 // manifest answers it, built here rather than served as a file so that every
 // address in it carries the build: these pictures sit under the immutable
 // cache header with no version in their paths, exactly as the favicon and the
 // scripts do.
-func (h *handler) manifest(w http.ResponseWriter, _ *http.Request) {
+func (h *handler) manifest(w http.ResponseWriter, r *http.Request) {
 	build := "?v=" + url.QueryEscape(h.version)
 	m := webManifest{
 		ID:          "/",
 		Name:        "Stratus",
 		ShortName:   "Stratus",
-		Description: "A self-hosted personal cloud for photos, files, music and video.",
+		Description: tr(r, "A self-hosted personal cloud for photos, files, music and video."),
 		// The root, which sends a browser to the tree or to the login by
 		// whether it has a session -- the same answer typing the address gives.
 		StartURL: "/",
@@ -240,9 +248,10 @@ func (h *handler) manifest(w http.ResponseWriter, _ *http.Request) {
 		// From the registry the specification keeps. What this is, in the words
 		// a store would file it under.
 		Categories: []string{"photo", "music", "productivity", "utilities"},
-		// The UI is written in English, left to right, and says so where an
-		// installer can read it rather than only in the html element.
-		Lang:            "en",
+		// The language of the words in here, which is the request's (#738),
+		// left to right, said where an installer can read it rather than only
+		// in the html element.
+		Lang:            language(r).Code(),
 		Dir:             "ltr",
 		ThemeColor:      themeColour,
 		BackgroundColor: themeColour,
@@ -254,11 +263,11 @@ func (h *handler) manifest(w http.ResponseWriter, _ *http.Request) {
 			{ownPrefix + "/icon-512.png" + build, "512x512", "image/png", "any maskable"},
 		},
 	}
-	for _, s := range screenshots {
+	for _, s := range screenshots(r) {
 		s.Src += build
 		m.Screenshots = append(m.Screenshots, s)
 	}
-	for _, s := range shortcuts {
+	for _, s := range shortcuts(r) {
 		// "any maskable" for the reason the app's own icon is both: the square
 		// is full bleed and the glyph sits inside the safe circle, so a
 		// launcher that masks it and one that does not take the same picture.

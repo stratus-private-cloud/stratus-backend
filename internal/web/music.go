@@ -107,7 +107,7 @@ type trackRow struct {
 	Play    string
 	Starred bool
 	Rating  string
-	Plays   int64
+	Plays   int
 	// Lyrics is the words, a line each, when outside sources had them
 	// (#217); the page folds them under the player.
 	Lyrics []string
@@ -185,7 +185,7 @@ func (h *handler) artists(w http.ResponseWriter, r *http.Request, user string, t
 		}
 	}
 	w.Header().Set("Content-Security-Policy", albumPolicy)
-	h.render(w, r, http.StatusOK, pageArtists, view{Title: tr(r, "Music"), User: user, Gallery: "Music", Player: true, Artists: rows})
+	h.render(w, r, http.StatusOK, pageArtists, view{Title: tr(r, "Music"), User: user, Gallery: tr(r, "Music"), Player: true, Artists: rows})
 }
 
 func (h *handler) artist(w http.ResponseWriter, r *http.Request, user string, tree *music.Tree, n music.Node) {
@@ -203,7 +203,7 @@ func (h *handler) artist(w http.ResponseWriter, r *http.Request, user string, tr
 	}
 	w.Header().Set("Content-Security-Policy", albumPolicy)
 	h.render(w, r, http.StatusOK, pageArtist, view{
-		Title: n.Artist.Name, User: user, Gallery: "Music", Player: true, Name: n.Artist.Name, Albums: rows, Back: musicPrefix,
+		Title: n.Artist.Name, User: user, Gallery: tr(r, "Music"), Player: true, Name: n.Artist.Name, Albums: rows, Back: musicPrefix,
 	})
 }
 
@@ -268,7 +268,8 @@ func (h *handler) album(w http.ResponseWriter, r *http.Request, user string, tre
 			// is what the rest of this adapter promises.
 			Src:     musicHref(children[i].Path(), false),
 			Play:    playHref(queue, i+1),
-			Starred: !note.Starred.IsZero(), Rating: stars(note.Rating), Plays: note.PlayCount,
+			Starred: !note.Starred.IsZero(), Rating: stars(note.Rating),
+			Plays:  int(note.PlayCount), //nolint:gosec // a count of plays
 			Lyrics: lyricLines(words[t.File.ID]),
 		})
 		total += m.DurationMS
@@ -283,7 +284,7 @@ func (h *handler) album(w http.ResponseWriter, r *http.Request, user string, tre
 
 	w.Header().Set("Content-Security-Policy", albumPolicy)
 	h.render(w, r, http.StatusOK, pageAlbum, view{
-		Title: name, User: user, Gallery: "Music", Player: true, Name: name, Album: av, Back: av.ArtistHref,
+		Title: name, User: user, Gallery: tr(r, "Music"), Player: true, Name: name, Album: av, Back: av.ArtistHref,
 	})
 }
 

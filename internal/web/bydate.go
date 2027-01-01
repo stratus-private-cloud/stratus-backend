@@ -59,9 +59,6 @@ const (
 type library struct {
 	prefix string
 	kind   db.Kind
-	// title heads the grid, and empty is what it says when there is nothing in
-	// it yet.
-	title, empty string
 	// leaf is the query that opens the page about one file, and viewer says
 	// whether that page is this package's viewer or the film player.
 	leaf   string
@@ -69,15 +66,30 @@ type library struct {
 }
 
 var photoLibrary = library{
-	prefix: photosPrefix, kind: db.KindImage, title: "Photos",
-	empty: "No photos yet. Every image in the library shows up here once it has been read, however it arrived and wherever it was put",
-	leaf:  viewParam, viewer: true,
+	prefix: photosPrefix, kind: db.KindImage,
+	leaf: viewParam, viewer: true,
 }
 
 var videoLibrary = library{
-	prefix: videosPrefix, kind: db.KindVideo, title: "Videos",
-	empty: "No videos yet. Every recording and every film shows up here once it has been read, however it arrived and wherever it was put",
-	leaf:  playParam,
+	prefix: videosPrefix, kind: db.KindVideo,
+	leaf: playParam,
+}
+
+// title heads the grid, and empty is what it says when there is nothing in
+// it yet. Asked of a request and not kept in the library, which is made
+// before anybody has said what language they read (#738).
+func (l library) title(r *http.Request) string {
+	if l.kind == db.KindVideo {
+		return tr(r, "Videos")
+	}
+	return tr(r, "Photos")
+}
+
+func (l library) empty(r *http.Request) string {
+	if l.kind == db.KindVideo {
+		return tr(r, "No videos yet. Every recording and every film shows up here once it has been read, however it arrived and wherever it was put")
+	}
+	return tr(r, "No photos yet. Every image in the library shows up here once it has been read, however it arrived and wherever it was put")
 }
 
 // gridPageSize is how many tiles one page of a grid holds, for the reason
@@ -256,7 +268,7 @@ func (h *handler) grid(w http.ResponseWriter, r *http.Request, user string, l li
 	if r.Header.Get("HX-Request") == "true" && !after.AtStart() {
 		headed = db.MonthOf(after.At)
 	}
-	cells, err := h.tiles(r.Context(), l, tree, page, headed)
+	cells, err := h.tiles(r, l, tree, page, headed)
 	if err != nil {
 		h.fail(w, r, user, err)
 		return
@@ -271,7 +283,7 @@ func (h *handler) grid(w http.ResponseWriter, r *http.Request, user string, l li
 		banner = h.banner(r.Context())
 	}
 	h.render(w, r, http.StatusOK, pagePhotos,
-		view{Title: l.title, User: user, Gallery: l.title, Tiles: cells, NextPage: next, Empty: l.empty, Banner: banner})
+		view{Title: l.title(r), User: user, Gallery: l.title(r), Tiles: cells, NextPage: next, Empty: l.empty(r), Banner: banner})
 }
 
 // photoYear is the months of one year.
@@ -284,12 +296,12 @@ func (h *handler) year(w http.ResponseWriter, r *http.Request, user string, l li
 	var links []crumb
 	for _, m := range months {
 		if m.Year == year {
-			links = append(links, crumb{Name: monthName(m), Href: l.href(monthPath(m)) + "/"})
+			links = append(links, crumb{Name: monthName(r, m), Href: l.href(monthPath(m)) + "/"})
 		}
 	}
 	h.render(w, r, http.StatusOK, pageMonths, view{
-		Title: strconv.Itoa(year), User: user, Gallery: l.title,
-		Crumbs: l.crumbs(year, 0),
+		Title: strconv.Itoa(year), User: user, Gallery: l.title(r),
+		Crumbs: l.crumbs(r, year, 0),
 		Months: links,
 	})
 }
@@ -319,14 +331,14 @@ func (h *handler) month(w http.ResponseWriter, r *http.Request, user string, l l
 		next = l.href(monthPath(m)) + "/?after=" + url.QueryEscape(encodeCaptureCursor(page[len(page)-1].Cursor()))
 	}
 	// The page is already titled with this month, so no cell heads it again.
-	cells, err := h.tiles(r.Context(), l, tree, page, m)
+	cells, err := h.tiles(r, l, tree, page, m)
 	if err != nil {
 		h.fail(w, r, user, err)
 		return
 	}
 	h.render(w, r, http.StatusOK, pagePhotos, view{
-		Title: monthName(m), User: user, Gallery: l.title,
-		Crumbs:   l.crumbs(m.Year, m.Month),
+		Title: monthName(r, m), User: user, Gallery: l.title(r),
+		Crumbs:   l.crumbs(r, m.Year, m.Month),
 		Tiles:    cells,
 		NextPage: next,
 	})
@@ -349,7 +361,7 @@ func (h *handler) viewer(w http.ResponseWriter, r *http.Request, user string, l 
 		// Back to the page this photograph is on: the grid carried on from the
 		// one before it, so it is the first thing there.
 		Back: l.prefix,
-		When: around.Capture.SortAt.Format("2 January 2006, 15:04"),
+		When: dated(r, around.Capture.SortAt, "2 January 2006, 15:04"),
 	}
 	if m := around.Capture.Media; m.Width > 0 && m.Height > 0 {
 		pv.Dimensions = fmt.Sprintf("%d × %d", m.Width, m.Height)
@@ -392,7 +404,7 @@ func (h *handler) viewer(w http.ResponseWriter, r *http.Request, user string, l 
 	pv.Similar = h.similarTo(r, user, f)
 	pv.People = h.peopleIn(r, f)
 
-	h.render(w, r, http.StatusOK, pagePhoto, view{Title: pv.Name, User: user, Gallery: l.title, Photo: &pv})
+	h.render(w, r, http.StatusOK, pagePhoto, view{Title: pv.Name, User: user, Gallery: l.title(r), Photo: &pv})
 }
 
 // photoByFile sends a caller holding a path in the tree to the one address
@@ -441,7 +453,8 @@ func (h *handler) leafHref(ctx context.Context, l library, tree *timeline.Tree, 
 // the page before it ended in, or the month a month's own page is titled with
 // -- so a month split across two pages is headed once and a month's page does
 // not head itself twice. The zero month heads everything it meets.
-func (h *handler) tiles(ctx context.Context, l library, tree *timeline.Tree, page []db.Capture, headed db.Month) ([]tile, error) {
+func (h *handler) tiles(r *http.Request, l library, tree *timeline.Tree, page []db.Capture, headed db.Month) ([]tile, error) {
+	ctx := r.Context()
 	current := headed
 	// One query for the page, like a listing makes: what it answers here is
 	// only which of these nothing can draw, since everything in a timeline
@@ -460,7 +473,7 @@ func (h *handler) tiles(ctx context.Context, l library, tree *timeline.Tree, pag
 			Film:     l.kind == db.KindVideo,
 		}
 		if month := db.MonthOf(p.SortAt); month != current {
-			t.Heading = monthName(month)
+			t.Heading = monthName(r, month)
 			t.HeadingHref = l.href(monthPath(month)) + "/"
 			current = month
 		}
@@ -483,12 +496,12 @@ func filesOf(page []db.Capture) []db.File {
 }
 
 // crumbs is the trail above a year or a month.
-func (l library) crumbs(year int, month time.Month) []crumb {
-	trail := []crumb{{Name: l.title, Href: l.prefix}}
+func (l library) crumbs(r *http.Request, year int, month time.Month) []crumb {
+	trail := []crumb{{Name: l.title(r), Href: l.prefix}}
 	trail = append(trail, crumb{Name: strconv.Itoa(year), Href: l.href(strconv.Itoa(year)) + "/"})
 	if month != 0 {
 		m := db.Month{Year: year, Month: month}
-		trail = append(trail, crumb{Name: monthName(m), Href: l.href(monthPath(m)) + "/"})
+		trail = append(trail, crumb{Name: monthName(r, m), Href: l.href(monthPath(m)) + "/"})
 	}
 	trail[len(trail)-1].Last = true
 	return trail
@@ -515,8 +528,8 @@ func thumbVersion(generation int, f db.File) string {
 	return strconv.Itoa(generation) + "-" + url.QueryEscape(f.ETag)
 }
 
-func monthName(m db.Month) string {
-	return time.Date(m.Year, m.Month, 1, 0, 0, 0, 0, time.UTC).Format("January 2006")
+func monthName(r *http.Request, m db.Month) string {
+	return dated(r, time.Date(m.Year, m.Month, 1, 0, 0, 0, 0, time.UTC), "January 2006")
 }
 
 // encodeCaptureCursor and parseCaptureCursor carry a place in a grid through

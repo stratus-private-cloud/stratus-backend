@@ -2,7 +2,7 @@
      Read-only: what a playlist is lives in the database and is edited in one
      transaction, from a client that speaks the protocol for it. */}}
 {{define "content" -}}
-<h1 class="h4 mb-3">Playlists</h1>
+<h1 class="h4 mb-3">{{t "Playlists"}}</h1>
 {{if .Playlists}}
 <div class="list-group">
   {{range .Playlists}}
@@ -15,8 +15,7 @@
 {{else}}
 <div class="card">
   <div class="card-body text-body-secondary">
-    No playlists yet. They are made from a music client — Symfonium, Substreamer,
-    DSub — and show up here and as <code>.m3u8</code> files any player can open.
+    {{th "No playlists yet. They are made from a music client — Symfonium, Substreamer, DSub — and show up here and as %s files any player can open." (code ".m3u8")}}
   </div>
 </div>
 {{end}}

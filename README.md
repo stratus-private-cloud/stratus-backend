@@ -1156,6 +1156,13 @@ server's memory for fifteen minutes and shown only to the session that
 submitted it; after a restart the address answers as it would without the
 parameter.
 
+**It is in English and in Spanish** (`STRATUS_LANGUAGE`, also on the Settings
+page). Left at `auto` each browser gets the one it asks for with
+`Accept-Language`, so somebody opening a share link reads it in theirs, and
+English when that is neither. What is not translated is the Status page, what
+the protocols answer and the log. Names are never translated: a file, an
+album and a person are called what they are called.
+
 What it does today is sign you in, walk the tree, hand you a file, take one
 back, make a folder to put it in, and rename or delete what is there --
 several at once by ticking their rows, asked once for the lot and each still a
@@ -1891,6 +1898,7 @@ make up STRATUS_PORT=9000 STRATUS_DATA_PATH=/srv/stratus
 | `STRATUS_BACKUP_DIR` ✎ | `stratus-db-backups` | the folder under `/files/` the backups are filed in |
 | `STRATUS_HSTS` ✎ | `auto` | `auto` sends `Strict-Transport-Security: max-age=31536000` on every response that arrived over HTTPS, directly or as `X-Forwarded-Proto` says; `off` leaves it to the proxy. A browser that has seen it refuses plain HTTP to that host for a year, and `off` does not make it forget |
 | `TZ` ✎ | UTC | the zone the calendar page draws times in, e.g. `Europe/Madrid`; CalDAV clients are not affected |
+| `STRATUS_LANGUAGE` ✎ | `auto` | the language of the web UI: `en`, `es`, or `auto`, which is the one the browser asks for and English when that is neither |
 
 **✎ can also be set on the Settings page** (the menu under your name), and so
 can `STRATUS_GC_INTERVAL`, `STRATUS_GC_GRACE`, `STRATUS_INDEX_INTERVAL`,

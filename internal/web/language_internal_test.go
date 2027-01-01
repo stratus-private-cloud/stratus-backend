@@ -26,6 +26,15 @@ var (
 	verb    = regexp.MustCompile(`%(?:\[\d+\])?[a-zA-Z]`)
 )
 
+func read(t *testing.T, from func() ([]byte, error)) []byte {
+	t.Helper()
+	src, err := from()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
+
 // sentences reads every sentence the pages can show out of the source: the
 // templates, this package's Go, and the settings' own words, which are
 // config's and are translated where they are shown.
@@ -46,11 +55,7 @@ func sentences(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	for _, name := range templates {
-		src, err := templateFS.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		collect(name, src, inTemplate)
+		collect(name, read(t, func() ([]byte, error) { return templateFS.ReadFile(name) }), inTemplate)
 	}
 	sources, err := os.ReadDir(".")
 	if err != nil {
@@ -60,22 +65,14 @@ func sentences(t *testing.T) map[string]string {
 		if !strings.HasSuffix(f.Name(), ".go") || strings.HasSuffix(f.Name(), "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(f.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		collect(f.Name(), src, inGo)
+		collect(f.Name(), read(t, func() ([]byte, error) { return os.ReadFile(f.Name()) }), inGo)
 	}
 	for _, s := range config.Settings {
 		found[s.Help] = s.Key
 		found[s.Section] = s.Key
 	}
 	for _, name := range []string{"../config/settings.go", "../config/config.go"} {
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		collect(name, src, refusal)
+		collect(name, read(t, func() ([]byte, error) { return os.ReadFile(name) }), refusal)
 	}
 	return found
 }
@@ -142,7 +139,7 @@ func TestAPageIsInTheLanguageAsked(t *testing.T) {
 		served := h.localized(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			h.render(w, r, http.StatusOK, pageOffline, view{Title: tr(r, "Offline")})
 		}))
-		r := httptest.NewRequest(http.MethodGet, "/offline", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/offline", nil)
 		if c.accept != "" {
 			r.Header.Set("Accept-Language", c.accept)
 		}

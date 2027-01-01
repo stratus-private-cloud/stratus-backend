@@ -7,7 +7,7 @@
   {{/* form= rather than a form around the table: a form cannot hold the
        ones each row already has, and the rows htmx appends join it too. */}}
   {{if $.Select}}<td class="align-middle"><input class="form-check-input" type="checkbox"
-    name="name" value="{{.Name}}" form="selection" aria-label="Select {{.Name}}"></td>{{end}}
+    name="name" value="{{.Name}}" form="selection" aria-label="{{t "Select %s" .Name}}"></td>{{end}}
   <td class="align-middle">
     {{/* A fixed box whether or not there is a picture in it, so the rows line
          up and the page does not jump as thumbnails arrive. loading="lazy" is
@@ -32,8 +32,8 @@
         class="position-absolute top-0 start-0 rounded object-fit-cover">{{end}}
     </span>
     <a href="{{.Href}}"{{if not .IsDir}} target="_blank" rel="noopener"{{end}} class="text-decoration-none align-middle">{{.Name}}{{if .IsDir}}/{{end}}</a>
-    {{if .Indexing}}<span class="badge text-bg-light text-body-secondary fw-normal ms-2"
-      title="Metadata: {{.Indexing}}">{{.Indexing}}</span>{{end}}
+    {{if .Indexing}}{{$state := t "waiting"}}{{if eq .Indexing "unreadable"}}{{$state = t "unreadable"}}{{end}}<span class="badge text-bg-light text-body-secondary fw-normal ms-2"
+      title="{{t "Metadata: %s" $state}}">{{$state}}</span>{{end}}
   </td>
   <td class="text-end text-body-secondary">{{.Size}}</td>
   <td class="text-end text-body-secondary d-none d-sm-table-cell">{{.Modified}}</td>
@@ -59,22 +59,22 @@
     <div class="dropdown">
       <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown"
         data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
-        title="Actions" aria-label="Actions on {{.Name}}">{{template "sym" "\ue5d4"}}</button>
+        title="{{t "Actions"}}" aria-label="{{t "Actions on %s" .Name}}">{{template "sym" "\ue5d4"}}</button>
       <ul class="dropdown-menu dropdown-menu-end">
         {{if .Info}}<li><a class="dropdown-item" href="{{.Info}}"
-          hx-get="{{.Info}}" hx-target="#file-dialog" hx-swap="innerHTML">{{template "sym" "\ue88e"}} Details</a></li>{{end}}
-        <li><a class="dropdown-item" href="{{.Share}}">{{template "sym" "\ue80d"}} Share</a></li>
-        <li><a class="dropdown-item" href="{{.Rename}}">{{template "sym" "\uf097"}} Rename</a></li>
+          hx-get="{{.Info}}" hx-target="#file-dialog" hx-swap="innerHTML">{{template "sym" "\ue88e"}} {{t "Details"}}</a></li>{{end}}
+        <li><a class="dropdown-item" href="{{.Share}}">{{template "sym" "\ue80d"}} {{t "Share"}}</a></li>
+        <li><a class="dropdown-item" href="{{.Rename}}">{{template "sym" "\uf097"}} {{t "Rename"}}</a></li>
         <li><hr class="dropdown-divider"></li>
-        <li><a class="dropdown-item text-danger" href="{{.Delete}}">{{template "sym" "\ue92e"}} Delete</a></li>
+        <li><a class="dropdown-item text-danger" href="{{.Delete}}">{{template "sym" "\ue92e"}} {{t "Delete"}}</a></li>
       </ul>
     </div>
     <noscript>
-      <div class="btn-group btn-group-sm" role="group" aria-label="Actions on {{.Name}}">
-        {{if .Info}}<a class="btn btn-outline-secondary" href="{{.Info}}" title="Details" aria-label="Details">{{template "sym" "\ue88e"}}</a>{{end}}
-        <a class="btn btn-outline-secondary" href="{{.Share}}" title="Share" aria-label="Share">{{template "sym" "\ue80d"}}</a>
-        <a class="btn btn-outline-secondary" href="{{.Rename}}" title="Rename" aria-label="Rename">{{template "sym" "\uf097"}}</a>
-        <a class="btn btn-outline-danger" href="{{.Delete}}" title="Delete" aria-label="Delete">{{template "sym" "\ue92e"}}</a>
+      <div class="btn-group btn-group-sm" role="group" aria-label="{{t "Actions on %s" .Name}}">
+        {{if .Info}}<a class="btn btn-outline-secondary" href="{{.Info}}" title="{{t "Details"}}" aria-label="{{t "Details"}}">{{template "sym" "\ue88e"}}</a>{{end}}
+        <a class="btn btn-outline-secondary" href="{{.Share}}" title="{{t "Share"}}" aria-label="{{t "Share"}}">{{template "sym" "\ue80d"}}</a>
+        <a class="btn btn-outline-secondary" href="{{.Rename}}" title="{{t "Rename"}}" aria-label="{{t "Rename"}}">{{template "sym" "\uf097"}}</a>
+        <a class="btn btn-outline-danger" href="{{.Delete}}" title="{{t "Delete"}}" aria-label="{{t "Delete"}}">{{template "sym" "\ue92e"}}</a>
       </div>
     </noscript>
   </td>
@@ -87,7 +87,7 @@
      view. Whichever happens, the URL is the same one. */}}
 <tr hx-get="{{.NextPage}}" hx-trigger="revealed" hx-swap="outerHTML">
   <td colspan="{{if $.Select}}5{{else}}4{{end}}" class="text-center py-3">
-    <a href="{{.NextPage}}" class="link-secondary small text-decoration-none">{{if .Query}}More files{{else}}More in this folder{{end}}</a>
+    <a href="{{.NextPage}}" class="link-secondary small text-decoration-none">{{if .Query}}{{t "More files"}}{{else}}{{t "More in this folder"}}{{end}}</a>
   </td>
 </tr>
 {{end}}

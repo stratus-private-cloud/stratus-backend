@@ -35,14 +35,18 @@ func TestUploadType(t *testing.T) {
 	}
 }
 
-// TestUploaded is the one thing on the page that comes back from the query
-// string, so it is the one thing on the page a visitor writes.
-func TestUploaded(t *testing.T) {
+// TestAdded is the one thing on the page that comes back from the query
+// string, so it is the one thing on the page a visitor writes: a count or
+// nothing, which the page then says in its own words.
+func TestAdded(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct{ raw, want string }{
-		{raw: "1", want: "1 file uploaded."},
-		{raw: "3", want: "3 files uploaded."},
+	tests := []struct {
+		raw  string
+		want int
+	}{
+		{raw: "1", want: 1},
+		{raw: "3", want: 3},
 		{raw: "0"},
 		{raw: "-2"},
 		{raw: ""},
@@ -50,8 +54,8 @@ func TestUploaded(t *testing.T) {
 		{raw: "<script>alert(1)</script>"},
 	}
 	for _, tt := range tests {
-		if got := uploaded(tt.raw); got != tt.want {
-			t.Errorf("uploaded(%q) = %q, want %q", tt.raw, got, tt.want)
+		if got := added(tt.raw); got != tt.want {
+			t.Errorf("added(%q) = %d, want %d", tt.raw, got, tt.want)
 		}
 	}
 }

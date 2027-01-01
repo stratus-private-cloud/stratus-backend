@@ -1,35 +1,35 @@
 {{define "content" -}}
 {{with .People}}
-<nav class="mb-3"><a class="btn btn-sm btn-outline-secondary" href="/people/">All people</a></nav>
+<nav class="mb-3"><a class="btn btn-sm btn-outline-secondary" href="/people/">{{t "All people"}}</a></nav>
 <h1 class="h4 mb-3">{{.Name}}</h1>
 
 <div class="row g-3 mb-4">
   <form method="post" class="col-12 col-md-6">
     <input type="hidden" name="do" value="rename">
-    <label class="form-label small" for="name">{{if .Unnamed}}Who is this?{{else}}Name{{end}}</label>
+    <label class="form-label small" for="name">{{if .Unnamed}}{{t "Who is this?"}}{{else}}{{t "Name"}}{{end}}</label>
     <div class="input-group input-group-sm">
       <input class="form-control" id="name" name="name" type="text" maxlength="255" autocomplete="off"
              {{if not .Unnamed}}value="{{.Name}}"{{end}} required>
-      <button class="btn btn-outline-primary" type="submit">{{if .Unnamed}}Name{{else}}Rename{{end}}</button>
+      <button class="btn btn-outline-primary" type="submit">{{if .Unnamed}}{{t "Name"}}{{else}}{{t "Rename"}}{{end}}</button>
     </div>
   </form>
   {{with .Others}}
   <form method="post" class="col-12 col-md-6">
     <input type="hidden" name="do" value="merge">
-    <label class="form-label small" for="into">The same person as</label>
+    <label class="form-label small" for="into">{{t "The same person as"}}</label>
     <div class="input-group input-group-sm">
       <select class="form-select" id="into" name="into" required>
-        <option value="" selected disabled>Choose…</option>
+        <option value="" selected disabled>{{t "Choose…"}}</option>
         {{range .}}<option value="{{.Href}}">{{.Name}}</option>{{end}}
       </select>
-      <button class="btn btn-outline-primary" type="submit">Merge</button>
+      <button class="btn btn-outline-primary" type="submit">{{t "Merge"}}</button>
     </div>
   </form>
   {{end}}
   <form method="post" id="not-them" class="col-12">
     <input type="hidden" name="do" value="remove">
-    <button class="btn btn-sm btn-outline-danger" type="submit">Not this person</button>
-    <span class="form-text ms-2">Tick the faces that are somebody else. They are not put with {{.Name}} again.</span>
+    <button class="btn btn-sm btn-outline-danger" type="submit">{{t "Not this person"}}</button>
+    <span class="form-text ms-2">{{t "Tick the faces that are somebody else. They are not put with %s again." .Name}}</span>
   </form>
 </div>
 
@@ -45,7 +45,7 @@
 {{range .Faces}}{{template "tile" .}}{{end}}
 {{if .More}}
 <div class="col-12 text-center py-3" hx-get="{{.More}}" hx-trigger="revealed" hx-swap="outerHTML">
-  <a href="{{.More}}" class="link-secondary small text-decoration-none">More</a>
+  <a href="{{.More}}" class="link-secondary small text-decoration-none">{{t "More"}}</a>
 </div>
 {{end}}
 {{end}}

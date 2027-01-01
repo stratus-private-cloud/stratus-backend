@@ -71,10 +71,10 @@ func TestMarkupIsTheCallersAndNothingElses(t *testing.T) {
 func TestADateIsWrittenInTheLanguage(t *testing.T) {
 	l := testLang(t)
 	when := time.Date(2027, time.March, 3, 9, 5, 0, 0, time.UTC)
-	if got := l.Time(when, "Monday 2 January"); got != "miércoles 3 de marzo" {
+	if got := l.Time(when, "Monday 2 January"); got != "Miércoles 3 de marzo" {
 		t.Errorf("a layout of its own: %q", got)
 	}
-	if got := l.Time(when, "Mon 2 Jan 2006"); got != "mié 3 mar 2027" {
+	if got := l.Time(when, "Mon 2 Jan 2006"); got != "Mié 3 mar 2027" {
 		t.Errorf("short names: %q", got)
 	}
 	if got := For(Default).Time(when, "Monday 2 January"); got != "Wednesday 3 March" {

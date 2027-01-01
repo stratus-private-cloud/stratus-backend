@@ -102,14 +102,18 @@ func (h *handler) browse(w http.ResponseWriter, r *http.Request, user string) {
 	}
 
 	root := sharedRoot(r)
+	title := titleOf(p, root)
+	if p == "" && root == "" {
+		title = tr(r, "Files")
+	}
 	v := view{
-		Title:   titleOf(p, root),
+		Title:   title,
 		User:    display,
 		Shared:  token,
-		Notice:  uploaded(r.URL.Query().Get("added")),
-		Crumbs:  crumbs(p, token, root),
+		Notice:  arrived(r),
+		Crumbs:  crumbs(r, p, token, root),
 		Entries: entries(children, h.statesOf(r.Context(), r.URL.Path, children), token, h.folderCover(r.Context(), user, p, children, token)),
-		Columns: columns(href(p), state, token),
+		Columns: columns(r, href(p), state, token),
 		// Where this page's two forms post: into the directory being listed.
 		Here:    href(p),
 		Folders: link(folderPrefix, p),

@@ -1,35 +1,35 @@
 {{define "content" -}}
 {{with .Photo}}
-<nav class="d-flex justify-content-between align-items-center mb-3" aria-label="Photos either side">
-  <a class="btn btn-sm btn-outline-secondary" href="{{.Back}}">All photos</a>
-  <a class="btn btn-sm btn-outline-danger ms-auto me-2" href="{{.Delete}}">Delete</a>
+<nav class="d-flex justify-content-between align-items-center mb-3" aria-label="{{t "Photos either side"}}">
+  <a class="btn btn-sm btn-outline-secondary" href="{{.Back}}">{{t "All photos"}}</a>
+  <a class="btn btn-sm btn-outline-danger ms-auto me-2" href="{{.Delete}}">{{t "Delete"}}</a>
   <div class="btn-group btn-group-sm">
-    {{if .Newer}}<a class="btn btn-outline-secondary" href="{{.Newer}}" rel="prev">Newer</a>
-    {{else}}<span class="btn btn-outline-secondary disabled" aria-disabled="true">Newer</span>{{end}}
-    {{if .Older}}<a class="btn btn-outline-secondary" href="{{.Older}}" rel="next">Older</a>
-    {{else}}<span class="btn btn-outline-secondary disabled" aria-disabled="true">Older</span>{{end}}
+    {{if .Newer}}<a class="btn btn-outline-secondary" href="{{.Newer}}" rel="prev">{{t "Newer"}}</a>
+    {{else}}<span class="btn btn-outline-secondary disabled" aria-disabled="true">{{t "Newer"}}</span>{{end}}
+    {{if .Older}}<a class="btn btn-outline-secondary" href="{{.Older}}" rel="next">{{t "Older"}}</a>
+    {{else}}<span class="btn btn-outline-secondary disabled" aria-disabled="true">{{t "Older"}}</span>{{end}}
   </div>
 </nav>
 
 <figure class="text-center mb-3">
   {{if .Image}}<img src="{{.Image}}" alt="{{.Name}}" class="img-fluid rounded shadow-sm">
-  {{else}}<div class="card card-body text-body-secondary">There is no picture of this file that a browser can show.</div>{{end}}
+  {{else}}<div class="card card-body text-body-secondary">{{t "There is no picture of this file that a browser can show."}}</div>{{end}}
 </figure>
 
 <dl class="row small mb-0">
-  <dt class="col-sm-3">Name</dt>
-  <dd class="col-sm-9 text-break"><a href="{{.Original}}">{{.Name}}</a> <span class="text-body-secondary">(the original, downloaded)</span></dd>
-  <dt class="col-sm-3">{{if .Arrived}}Added{{else}}Taken{{end}}</dt>
+  <dt class="col-sm-3">{{t "Name"}}</dt>
+  <dd class="col-sm-9 text-break"><a href="{{.Original}}">{{.Name}}</a> <span class="text-body-secondary">{{t "(the original, downloaded)"}}</span></dd>
+  <dt class="col-sm-3">{{if .Arrived}}{{t "Added"}}{{else}}{{t "Taken"}}{{end}}</dt>
   <dd class="col-sm-9">{{.When}}</dd>
-  {{if .Camera}}<dt class="col-sm-3">Camera</dt><dd class="col-sm-9">{{.Camera}}</dd>{{end}}
-  {{if .Place}}<dt class="col-sm-3">Place</dt><dd class="col-sm-9">{{.Place}}</dd>{{end}}
-  {{if .Location}}<dt class="col-sm-3">Location</dt><dd class="col-sm-9"><a href="{{.LocationMap}}" target="_blank" rel="noopener noreferrer">{{.Location}}</a></dd>{{end}}
-  {{if .Dimensions}}<dt class="col-sm-3">Size</dt><dd class="col-sm-9">{{.Dimensions}}</dd>{{end}}
+  {{if .Camera}}<dt class="col-sm-3">{{t "Camera"}}</dt><dd class="col-sm-9">{{.Camera}}</dd>{{end}}
+  {{if .Place}}<dt class="col-sm-3">{{t "Place"}}</dt><dd class="col-sm-9">{{.Place}}</dd>{{end}}
+  {{if .Location}}<dt class="col-sm-3">{{t "Location"}}</dt><dd class="col-sm-9"><a href="{{.LocationMap}}" target="_blank" rel="noopener noreferrer">{{.Location}}</a></dd>{{end}}
+  {{if .Dimensions}}<dt class="col-sm-3">{{t "Size"}}</dt><dd class="col-sm-9">{{.Dimensions}}</dd>{{end}}
 </dl>
 
 {{/* Who is in it (#519): everybody a face of it has been put under. */}}
 {{with .People}}
-<h2 class="h6 text-body-secondary mt-4">In this photo</h2>
+<h2 class="h6 text-body-secondary mt-4">{{t "In this photo"}}</h2>
 <ul class="list-inline mb-0">
   {{range .}}<li class="list-inline-item mb-2">
     <a href="{{.Href}}" class="d-inline-flex align-items-center gap-2 text-decoration-none">
@@ -44,7 +44,7 @@
      nothing at all when there are none: an empty heading would read as a
      search that failed. */}}
 {{with .Similar}}
-<h2 class="h6 text-body-secondary mt-4">Like this</h2>
+<h2 class="h6 text-body-secondary mt-4">{{t "Like this"}}</h2>
 <div class="row gx-sm-0">
   {{range .}}{{template "tile" .}}{{end}}
 </div>

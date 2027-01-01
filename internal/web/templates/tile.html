@@ -31,6 +31,6 @@
        interactive; it joins the form by name, as the listing's boxes do,
        because htmx brings later pages of faces in outside it. */}}
   {{if .Face}}<input class="form-check-input position-absolute top-0 start-0 m-2" type="checkbox" name="face"
-    value="{{.Face}}" form="not-them" aria-label="Not this person: {{.Name}}">{{end}}
+    value="{{.Face}}" form="not-them" aria-label="{{t "Not this person: %s" .Name}}">{{end}}
 </div>
 {{- end}}

@@ -36,6 +36,35 @@ protocol adapters do and **answers nothing in JSON for itself** (principle 2).
   | `select.js` | select-all over the rows loaded (#295) |
   | `passkey.js` | fills a form field with the browser's answer and submits (#532) |
 
+## Language
+
+- **The English sentence is the key** (#738, `i18n/`): a template says
+  `{{t "Settings saved."}}`, Go says `tr(r, "…")`, and `i18n/es.json` maps
+  the sentence to its own. No names to invent, a page still reads as what it
+  draws, and a sentence nobody translated shows in English. Stdlib only:
+  `x/text` would be the first dependency taken for the UI's words.
+- **`TestEverySentenceIsInEveryLanguage` reads the sentences out of the
+  source** -- the literal after `t`, `th`, `tn`, `tr(r,` and `trn(r,`, and the
+  settings' own words from `internal/config` -- so one has to be a literal
+  there, every catalogue has to hold every one with the same verbs, and a
+  catalogue holds nothing the source stopped saying. Rewording English
+  therefore fails the test until the translation follows.
+- **A set of templates per language**, parsed at start: a template's functions
+  are bound when it is parsed. `th` is for a sentence with markup in it and
+  escapes everything but what `a`, `code` and `b` made.
+- **The language is decided once per request** (`localized`):
+  `STRATUS_LANGUAGE` when it names one, else `Accept-Language`, else English,
+  and then the page says `Vary: Accept-Language`.
+- **A date in words goes through `dated`**: the layout is a sentence, so a
+  language orders it (`2 de January de 2006`), and the month and day names
+  are replaced after `time.Format`, which only knows English.
+- **A script's words are attributes the page sets** (`data-show`,
+  `data-copied`), and a script finds a button by `data-media`, never by its
+  label.
+- Not translated: `/status`, what a protocol answers, the log. The offline
+  page is cached by the worker per build, so it keeps the language it was
+  installed in until the next one.
+
 ## Content policy
 
 Pages are served under `default-src 'none'` with `style-src 'self'`,

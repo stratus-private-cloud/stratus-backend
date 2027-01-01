@@ -1,6 +1,8 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stratus-private-cloud/stratus-backend/internal/db"
@@ -11,6 +13,7 @@ import (
 // values beside them are what a person reads instead of what ffprobe printed.
 func TestRenderingWhatWasExtracted(t *testing.T) {
 	t.Parallel()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 
 	tests := []struct {
 		name string
@@ -41,10 +44,10 @@ func TestRenderingWhatWasExtracted(t *testing.T) {
 		{"NTSC", frameRate(23_976), "23.976 fps"},
 		{"PAL", frameRate(25_000), "25 fps"},
 
-		{"no channels", channels(0), ""},
-		{"one", channels(1), "mono"},
-		{"two", channels(2), "stereo"},
-		{"more", channels(6), "6 channels"},
+		{"no channels", channels(r, 0), ""},
+		{"one", channels(r, 1), "mono"},
+		{"two", channels(r, 2), "stereo"},
+		{"more", channels(r, 6), "6 channels"},
 
 		{"no depth", bitDepth(0), ""},
 		{"ten bits", bitDepth(10), "10-bit"},
@@ -61,8 +64,8 @@ func TestRenderingWhatWasExtracted(t *testing.T) {
 		{"no colour", colour(db.Media{}), ""},
 		{"HDR10", colour(db.Media{ColorPrimaries: "bt2020", ColorTransfer: "smpte2084"}), "bt2020, smpte2084"},
 
-		{"no sound", sound(db.Media{}), ""},
-		{"a track of its own", sound(db.Media{AudioCodec: "aac", Channels: 2}), "aac, stereo"},
+		{"no sound", sound(r, db.Media{}), ""},
+		{"a track of its own", sound(r, db.Media{AudioCodec: "aac", Channels: 2}), "aac, stereo"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

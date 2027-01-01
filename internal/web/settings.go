@@ -116,10 +116,10 @@ const importSection = "Import folder"
 // importDirField is the import folder's path, shown and not offered: a path on
 // this machine whose contents are moved and deleted is a decision about the
 // deployment, and stays the environment's (#397).
-func (h *handler) importDirField() settingsField {
+func (h *handler) importDirField(r *http.Request) settingsField {
 	f := settingsField{
 		Key: "STRATUS_INCOMING_DIR", Fixed: true,
-		Help: "The folder on this machine whose contents are moved into the library; unset, there is none.",
+		Help: tr(r, "The folder on this machine whose contents are moved into the library; unset, there is none."),
 	}
 	if h.imports != nil {
 		f.Value = h.imports.Dir()
@@ -133,10 +133,10 @@ const sftpSection = "SFTP"
 
 // sftpKeyField is the fingerprint a client shows the first time it connects,
 // so somebody can check it is this server before typing a password into it.
-func (h *handler) sftpKeyField() settingsField {
+func (h *handler) sftpKeyField(r *http.Request) settingsField {
 	f := settingsField{
 		Key: "STRATUS_SFTP_HOST_KEY", Fixed: true, Derived: true,
-		Help: "The fingerprint an SSH client shows the first time it connects. The key is made the first time SFTP is on and kept in the database.",
+		Help: tr(r, "The fingerprint an SSH client shows the first time it connects. The key is made the first time SFTP is on and kept in the database."),
 	}
 	if h.sftpKey != nil {
 		f.Value = h.sftpKey()
@@ -175,7 +175,7 @@ func (h *handler) renderSettings(w http.ResponseWriter, r *http.Request, code in
 		if len(sections) == 0 || sections[len(sections)-1].Name != e.Section {
 			sections = append(sections, settingsSection{Name: e.Section})
 			if e.Section == importSection {
-				sections[len(sections)-1].Fields = append(sections[len(sections)-1].Fields, h.importDirField())
+				sections[len(sections)-1].Fields = append(sections[len(sections)-1].Fields, h.importDirField(r))
 			}
 		}
 		last := &sections[len(sections)-1]
@@ -183,7 +183,7 @@ func (h *handler) renderSettings(w http.ResponseWriter, r *http.Request, code in
 	}
 	for i := range sections {
 		if sections[i].Name == sftpSection && h.sftpKey != nil {
-			sections[i].Fields = append(sections[i].Fields, h.sftpKeyField())
+			sections[i].Fields = append(sections[i].Fields, h.sftpKeyField(r))
 		}
 	}
 	v := view{Title: tr(r, "Settings"), User: user, Settings: sections}

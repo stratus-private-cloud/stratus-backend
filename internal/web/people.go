@@ -53,7 +53,7 @@ type personTile struct {
 	Name  string
 	Href  string
 	Thumb string
-	Faces int64
+	Faces int
 }
 
 // peopleView is the people page and a person's.
@@ -130,7 +130,7 @@ func (h *handler) people(w http.ResponseWriter, r *http.Request, user string) {
 			h.notFound(w, r)
 			return
 		}
-		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: "People", People: &pv})
+		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: tr(r, "People"), People: &pv})
 		return
 	}
 	pv.State = ix.People.State()
@@ -147,10 +147,10 @@ func (h *handler) people(w http.ResponseWriter, r *http.Request, user string) {
 	if segment == "" {
 		for _, p := range all {
 			pv.People = append(pv.People, personTile{
-				Name: names[p.ID], Href: personHref(names[p.ID]), Thumb: personCoverURL(names[p.ID], p.Cover), Faces: p.Faces,
+				Name: names[p.ID], Href: personHref(names[p.ID]), Thumb: personCoverURL(names[p.ID], p.Cover), Faces: int(p.Faces),
 			})
 		}
-		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: "People", People: &pv})
+		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: tr(r, "People"), People: &pv})
 		return
 	}
 
@@ -246,7 +246,7 @@ func (h *handler) person(w http.ResponseWriter, r *http.Request, user string, pe
 			pv.Others = append(pv.Others, personTile{Name: names[p.ID], Href: names[p.ID]})
 		}
 	}
-	h.render(w, r, http.StatusOK, pagePerson, view{Title: pv.Name, User: user, Gallery: "People", People: pv})
+	h.render(w, r, http.StatusOK, pagePerson, view{Title: pv.Name, User: user, Gallery: tr(r, "People"), People: pv})
 }
 
 // changePerson is the three forms on a person's page: a name, somebody else
@@ -272,7 +272,7 @@ func (h *handler) changePerson(w http.ResponseWriter, r *http.Request, user stri
 	case "rename":
 		err = ix.People.Rename(r.Context(), person.ID, r.PostFormValue("name"))
 		if err != nil && !errors.Is(err, db.ErrNotFound) {
-			h.badRequest(w, r, user, "That name cannot be used: "+err.Error()+".")
+			h.badRequest(w, r, user, tr(r, "That name cannot be used: %s.", err.Error()))
 			return
 		}
 		person.Name, _ = faces.CleanName(r.PostFormValue("name"))

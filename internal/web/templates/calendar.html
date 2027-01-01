@@ -11,15 +11,15 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div>
     <h1 class="h4 mb-0">{{.Month}}</h1>
-    <div class="small text-body-secondary">{{.Name}} · times in {{.Zone}}</div>
+    <div class="small text-body-secondary">{{t "%s · times in %s" .Name .Zone}}</div>
   </div>
   <div class="d-flex gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="/connect">Sync with a phone</a>
-    {{with .New}}<a class="btn btn-sm btn-primary" href="{{.}}">New event</a>{{end}}
-    <div class="btn-group btn-group-sm" role="group" aria-label="Month">
-      <a class="btn btn-outline-secondary" href="{{.Prev}}" aria-label="Previous month">‹</a>
-      <a class="btn btn-outline-secondary" href="{{.ThisMonth}}">Today</a>
-      <a class="btn btn-outline-secondary" href="{{.Next}}" aria-label="Next month">›</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/connect">{{t "Sync with a phone"}}</a>
+    {{with .New}}<a class="btn btn-sm btn-primary" href="{{.}}">{{t "New event"}}</a>{{end}}
+    <div class="btn-group btn-group-sm" role="group" aria-label="{{t "Month"}}">
+      <a class="btn btn-outline-secondary" href="{{.Prev}}" aria-label="{{t "Previous month"}}">‹</a>
+      <a class="btn btn-outline-secondary" href="{{.ThisMonth}}">{{t "Today"}}</a>
+      <a class="btn btn-outline-secondary" href="{{.Next}}" aria-label="{{t "Next month"}}">›</a>
     </div>
   </div>
 </div>
@@ -40,7 +40,7 @@
   <div class="row g-0">
     {{range .}}
     <div class="col border-end border-bottom p-1 text-break{{if not .InMonth}} bg-body-tertiary{{end}}">
-      <div class="small text-end{{if .Today}} fw-bold text-primary{{else if not .InMonth}} text-body-tertiary{{end}}">{{if .New}}<a class="link-underline link-underline-opacity-0 text-reset" href="{{.New}}" aria-label="New event on {{.Label}}">{{.Number}}</a>{{else}}{{.Number}}{{end}}</div>
+      <div class="small text-end{{if .Today}} fw-bold text-primary{{else if not .InMonth}} text-body-tertiary{{end}}">{{if .New}}<a class="link-underline link-underline-opacity-0 text-reset" href="{{.New}}" aria-label="{{t "New event on %s" .Label}}">{{.Number}}</a>{{else}}{{.Number}}{{end}}</div>
       {{range .Events}}
       <a class="d-block small mb-1 text-decoration-none{{if .AllDay}} badge text-bg-primary text-start text-wrap fw-normal{{else}} text-body{{end}}" href="{{.Href}}"
            title="{{if .Time}}{{.Time}} {{end}}{{.Summary}}{{if .Location}} · {{.Location}}{{end}}">
@@ -61,7 +61,7 @@
       <div class="small fw-semibold{{if .Today}} text-primary{{end}}">{{.Label}}</div>
       {{range .Events}}
       <a class="d-flex gap-2 text-body text-decoration-none" href="{{.Href}}">
-        <span class="text-body-secondary small flex-shrink-0">{{if .AllDay}}all day{{else if .Time}}{{.Time}}{{else}}…{{end}}</span>
+        <span class="text-body-secondary small flex-shrink-0">{{if .AllDay}}{{t "all day"}}{{else if .Time}}{{.Time}}{{else}}…{{end}}</span>
         <span>{{.Summary}}{{if .Location}} <span class="text-body-secondary small">· {{.Location}}</span>{{end}}</span>
       </a>
       {{end}}
@@ -69,7 +69,7 @@
     {{end}}
   </div>
   {{else}}
-  <div class="card"><div class="card-body text-body-secondary">Nothing this month.</div></div>
+  <div class="card"><div class="card-body text-body-secondary">{{t "Nothing this month."}}</div></div>
   {{end}}
 </div>
 {{end}}
