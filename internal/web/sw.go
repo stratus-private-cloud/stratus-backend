@@ -76,15 +76,18 @@ func (h *handler) shell() []string {
 	}
 }
 
-func (h *handler) worker(w http.ResponseWriter, _ *http.Request) {
+func (h *handler) worker(w http.ResponseWriter, r *http.Request) {
 	// A list of strings is not something encoding/json can fail on, and a
 	// branch nothing can reach is a branch nothing can test.
 	shell, _ := json.Marshal(h.shell()) //nolint:errchkjson // []string
 
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = fmt.Fprintf(w, "const VERSION = %q;\nconst OFFLINE = %q;\nconst SHELL = %s;\n",
-		h.version, offlinePath, shell)
+	// LANGUAGE is read by nothing: it is here so the bytes change when the
+	// language does, and the browser installs the worker again and with it
+	// the offline page in the words the other pages are now in (#738).
+	_, _ = fmt.Fprintf(w, "const VERSION = %q;\nconst OFFLINE = %q;\nconst SHELL = %s;\nconst LANGUAGE = %q;\n",
+		h.version, offlinePath, shell, language(r).Code())
 	_, _ = w.Write(workerBody)
 }
 

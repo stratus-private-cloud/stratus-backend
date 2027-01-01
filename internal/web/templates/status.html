@@ -1,5 +1,5 @@
 {{define "content" -}}
-<h1 class="h4 mb-3">Status</h1>
+<h1 class="h4 mb-3">{{t "Status"}}</h1>
 
 <div class="card mb-3">
   <div class="card-body">
@@ -12,11 +12,11 @@
 {{with .Collections}}
 <div class="card mb-3">
   <div class="card-body">
-    <h2 class="h6 mb-3">Calendars and contacts</h2>
+    <h2 class="h6 mb-3">{{t "Calendars and contacts"}}</h2>
     <dl class="row mb-0" data-collections>
       {{range .}}
       <dt class="col-sm-4 fw-normal text-body-secondary"><a href="{{.Href}}">{{.Name}}</a></dt>
-      <dd class="col-sm-8">{{or .What "empty"}}{{with .Changed}}<span class="text-body-secondary small"> · last changed {{.}}</span>{{end}}</dd>
+      <dd class="col-sm-8">{{or .What (t "empty")}}{{with .Changed}}<span class="text-body-secondary small"> · {{t "last changed %s" .}}</span>{{end}}</dd>
       {{end}}
     </dl>
   </div>
@@ -24,9 +24,7 @@
 {{end}}
 
 <p class="text-body-secondary small mb-0">
-  Room is the whole volume's, shared with the database and with what the
-  indexer spools while it reads — not a figure set aside for files. An object
-  store has no size to report, so it says so instead.
+  {{t "Room is the whole volume's, shared with the database and with what the indexer spools while it reads — not a figure set aside for files. An object store has no size to report, so it says so instead."}}
 </p>
 {{- end}}
 
@@ -41,10 +39,9 @@
 {{define "counts" -}}
 <div hx-get="/status" hx-trigger="every 30s" hx-swap="outerHTML">
   {{if .IndexingOff}}
-  <p class="mb-2"><span class="badge text-bg-secondary">Indexing is off</span></p>
+  <p class="mb-2"><span class="badge text-bg-secondary">{{t "Indexing is off"}}</span></p>
   <p class="text-body-secondary small mb-3">
-    <code>STRATUS_INDEX_INTERVAL</code> is zero, so nothing is being extracted.
-    What has been indexed already is still here.
+    {{th "%s is zero, so nothing is being extracted. What has been indexed already is still here." (code "STRATUS_INDEX_INTERVAL")}}
   </p>
   {{end}}
 
@@ -52,10 +49,9 @@
        pictures below only move as somebody browses, which otherwise reads as
        a library that never finishes. */}}
   {{if and .PicturesOff .Counts.Pictures.Files}}
-  <p class="mb-2"><span class="badge text-bg-secondary">Pictures are made on request</span></p>
+  <p class="mb-2"><span class="badge text-bg-secondary">{{t "Pictures are made on request"}}</span></p>
   <p class="text-body-secondary small mb-3">
-    <code>STRATUS_THUMBS_AHEAD</code> is off, so a thumbnail is made when a
-    page asks for it rather than before.
+    {{th "%s is off, so a thumbnail is made when a page asks for it rather than before." (code "STRATUS_THUMBS_AHEAD")}}
   </p>
   {{end}}
 
@@ -66,22 +62,22 @@
        sliver. This takes its value in an attribute instead, and is what
        role="progressbar" was imitating. */}}
   <div class="d-flex justify-content-between text-body-secondary small mb-1">
-    <label for="indexed">Indexed</label>
+    <label for="indexed">{{t "Indexed"}}</label>
     <span>{{.Percent}}%</span>
   </div>
   <progress id="indexed" class="w-100 mb-3" max="100" value="{{.Percent}}">{{.Percent}}%</progress>
 
   <dl class="row mb-0">
-    <dt class="col-sm-4 fw-normal text-body-secondary">Files</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Files"}}</dt>
     <dd class="col-sm-8" data-count="files">{{.Counts.Files}}</dd>
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Indexed</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Indexed"}}</dt>
     <dd class="col-sm-8" data-count="indexed">{{.Counts.Indexed}}</dd>
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Waiting</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Waiting"}}</dt>
     <dd class="col-sm-8" data-count="waiting">{{.Counts.Pending}}</dd>
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Could not be read</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Could not be read"}}</dt>
     <dd class="col-sm-8" data-count="failed">{{.Counts.Failed}}</dd>
 
     {{/* Only when there is anything a grid would draw: a row saying nothing
@@ -90,12 +86,12 @@
          are: a file that was read and a file that can be drawn fail for
          different reasons (#341). */}}
     {{if .Counts.Pictures.Files}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Pictures</dt>
-    <dd class="col-sm-8" data-count="pictures">{{.Counts.Pictures.Made}} of {{.Counts.Pictures.Files}}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Pictures"}}</dt>
+    <dd class="col-sm-8" data-count="pictures">{{t "%d of %d" .Counts.Pictures.Made .Counts.Pictures.Files}}</dd>
     {{end}}
 
     {{if .Counts.Pictures.Refused}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">No picture possible</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "No picture possible"}}</dt>
     <dd class="col-sm-8" data-count="no-picture">{{.Counts.Pictures.Refused}}</dd>
     {{end}}
 
@@ -105,9 +101,9 @@
          you deleted is room, and the page is where somebody comes to ask
          where it went. */}}
     {{if or .TrashSize .TrashHeld}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">In the trash</dt>
-    <dd class="col-sm-8" data-trash><a href="/trash/">{{or .TrashSize "nothing"}}</a>{{if .TrashHeld}}
-      <span class="text-body-secondary" data-trash-held>· held, never emptied</span>{{end}}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "In the trash"}}</dt>
+    <dd class="col-sm-8" data-trash><a href="/trash/">{{or .TrashSize (t "nothing")}}</a>{{if .TrashHeld}}
+      <span class="text-body-secondary" data-trash-held>· {{t "held, never emptied"}}</span>{{end}}</dd>
     {{end}}
 
     {{/* The other half, and a row of its own because it means something
@@ -115,27 +111,27 @@
          never shows it, and one that does is saying that the index and the
          store disagree. */}}
     {{if .Unclaimed}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Unaccounted for</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Unaccounted for"}}</dt>
     <dd class="col-sm-8" data-unclaimed><a href="/trash/">{{.Unclaimed}}</a></dd>
     {{end}}
 
     {{with .Sweep}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Last sweep</dt>
-    <dd class="col-sm-8" data-sweep>{{if .Pending}}<span class="text-body-secondary">not yet</span>{{else}}{{.At}}<span class="text-body-secondary small"> · {{.Freed}} freed{{if .Emptied}} · {{.Emptied}} out of the trash{{end}}{{if .Deleted}} · {{.Deleted}} orphans deleted{{end}}{{if .Unaccounted}} · {{.Unaccounted}} unaccounted for{{end}}{{if .Uploads}} · {{.Uploads}} abandoned uploads{{end}}</span>{{if .Missing}}
-      <span class="d-block text-danger-emphasis small" data-missing>{{.Missing}} {{if eq .Missing 1}}file has{{else}}files have{{end}} no bytes in the store; the log names them</span>{{end}}{{with .Err}}
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Last sweep"}}</dt>
+    <dd class="col-sm-8" data-sweep>{{if .Pending}}<span class="text-body-secondary">{{t "not yet"}}</span>{{else}}{{.At}}<span class="text-body-secondary small"> · {{t "%s freed" .Freed}}{{if .Emptied}} · {{t "%d out of the trash" .Emptied}}{{end}}{{if .Deleted}} · {{tn "%d orphan deleted" "%d orphans deleted" .Deleted}}{{end}}{{if .Unaccounted}} · {{t "%d unaccounted for" .Unaccounted}}{{end}}{{if .Uploads}} · {{tn "%d abandoned upload" "%d abandoned uploads" .Uploads}}{{end}}</span>{{if .Missing}}
+      <span class="d-block text-danger-emphasis small" data-missing>{{tn "%d file has no bytes in the store; the log names them" "%d files have no bytes in the store; the log names them" .Missing}}</span>{{end}}{{with .Err}}
       <span class="d-block text-warning-emphasis small">{{.}}</span>{{end}}{{end}}</dd>
     {{end}}
 
     {{/* The database is the only index of the tree (#398): what somebody
          wants to know here is whether there is a copy, and how old. */}}
     {{with .Backup}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Last backup</dt>
-    <dd class="col-sm-8" data-backup>{{if .Unsupported}}<span class="text-body-secondary">not on this database yet</span>{{else if .Off}}<span class="text-body-secondary"><code>STRATUS_BACKUP_INTERVAL</code> is zero</span>{{else if .None}}<span class="text-body-secondary">none yet</span>{{else}}{{.At}}<span class="text-body-secondary small"> · {{.Size}}</span>{{end}}{{if .FolderHref}}<span class="text-body-secondary small"> · in <a href="{{.FolderHref}}">{{.Folder}}</a></span>{{end}}{{with .Err}}
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Last backup"}}</dt>
+    <dd class="col-sm-8" data-backup>{{if .Unsupported}}<span class="text-body-secondary">{{t "not on this database yet"}}</span>{{else if .Off}}<span class="text-body-secondary">{{th "%s is zero" (code "STRATUS_BACKUP_INTERVAL")}}</span>{{else if .None}}<span class="text-body-secondary">{{t "none yet"}}</span>{{else}}{{.At}}<span class="text-body-secondary small"> · {{.Size}}</span>{{end}}{{if .FolderHref}}<span class="text-body-secondary small"> · {{th "in %s" (a .FolderHref .Folder)}}</span>{{end}}{{with .Err}}
       <span class="d-block text-warning-emphasis small">{{.}}</span>{{end}}</dd>
     {{end}}
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Extractor</dt>
-    <dd class="col-sm-8">version {{.IndexVersion}}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Extractor"}}</dt>
+    <dd class="col-sm-8">{{t "version %d" .IndexVersion}}</dd>
 
     {{/* Music metadata from outside (#217), only when the pass is on or
          something was fetched before it was turned off: a row saying nothing
@@ -143,24 +139,24 @@
          lines, because an album and a track are asked different questions of
          different services. */}}
     {{with .Lookup}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Albums identified</dt>
-    <dd class="col-sm-8" data-count="albums-identified">{{.Identified}} of {{.Albums}}<span class="text-body-secondary small"> · {{.Covers}} with a fetched cover{{if not .On}} · <code>STRATUS_MUSIC_LOOKUP</code> is off{{end}}</span></dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Albums identified"}}</dt>
+    <dd class="col-sm-8" data-count="albums-identified">{{t "%d of %d" .Identified .Albums}}<span class="text-body-secondary small"> · {{t "%d with a fetched cover" .Covers}}{{if not .On}} · {{th "%s is off" (code "STRATUS_MUSIC_LOOKUP")}}{{end}}</span></dd>
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Lyrics found</dt>
-    <dd class="col-sm-8" data-count="lyrics">{{.Lyrics}} of {{.Tracks}}{{if .On}}<span class="text-body-secondary small"> · {{.TracksTried}} asked about</span>{{end}}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Lyrics found"}}</dt>
+    <dd class="col-sm-8" data-count="lyrics">{{t "%d of %d" .Lyrics .Tracks}}{{if .On}}<span class="text-body-secondary small"> · {{t "%d asked about" .TracksTried}}</span>{{end}}</dd>
     {{end}}
 
     {{/* Only when it is on or has run (#505). On with nothing to run it is
          the one state that needs saying, since otherwise the pass would look
          stuck at nothing. */}}
     {{with .Content}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Content read</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Content read"}}</dt>
     {{if .Missing}}
-    <dd class="col-sm-8" data-count="content-read"><span class="text-body-secondary small"><code>STRATUS_SEMANTIC_SEARCH</code> is on, but <code>stratus-embed</code> or its model is not installed</span></dd>
+    <dd class="col-sm-8" data-count="content-read"><span class="text-body-secondary small">{{th "%s is on, but %s or its model is not installed" (code "STRATUS_SEMANTIC_SEARCH") (code "stratus-embed")}}</span></dd>
     {{else}}
-    <dd class="col-sm-8" data-count="content-read">{{.Made}} of {{.Files}}{{if not .On}}<span class="text-body-secondary small"> · <code>STRATUS_SEMANTIC_SEARCH</code> is off</span>{{end}}{{with .State}}<span class="text-body-secondary small" data-content-state> · {{.}}</span>{{end}}</dd>
+    <dd class="col-sm-8" data-count="content-read">{{t "%d of %d" .Made .Files}}{{if not .On}}<span class="text-body-secondary small"> · {{th "%s is off" (code "STRATUS_SEMANTIC_SEARCH")}}</span>{{end}}{{with .State}}<span class="text-body-secondary small" data-content-state> · {{.}}</span>{{end}}</dd>
     {{if .Refused}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Content unreadable</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Content unreadable"}}</dt>
     <dd class="col-sm-8" data-count="content-refused">{{.Refused}}</dd>
     {{end}}
     {{end}}
@@ -169,11 +165,11 @@
     {{/* Faces (#519), on the same terms. Nothing is shown while they are off,
          because off has already deleted every one of them. */}}
     {{with .Faces}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Faces read</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Faces read"}}</dt>
     {{if .Missing}}
-    <dd class="col-sm-8" data-count="faces-read"><span class="text-body-secondary small"><code>STRATUS_FACES</code> is on, but <code>stratus-embed</code> is not installed</span></dd>
+    <dd class="col-sm-8" data-count="faces-read"><span class="text-body-secondary small">{{th "%s is on, but %s is not installed" (code "STRATUS_FACES") (code "stratus-embed")}}</span></dd>
     {{else}}
-    <dd class="col-sm-8" data-count="faces-read">{{.Scanned}} of {{.Files}}<span class="text-body-secondary small"> · {{.Faces}} faces, {{.People}} people</span>{{with .State}}<span class="text-body-secondary small"> · {{.}}</span>{{end}}</dd>
+    <dd class="col-sm-8" data-count="faces-read">{{t "%d of %d" .Scanned .Files}}<span class="text-body-secondary small"> · {{tn "%d face" "%d faces" .Found}}, {{tn "%d person" "%d people" .Grouped}}</span>{{with .State}}<span class="text-body-secondary small"> · {{.}}</span>{{end}}</dd>
     {{end}}
     {{end}}
 
@@ -182,58 +178,58 @@
          the same fragment as the counts, so a file dropped in appears here
          without a reload. */}}
     {{with .Incoming}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Waiting on disk</dt>
-    <dd class="col-sm-8" data-count="incoming">{{.Waiting}}<span class="text-body-secondary small"> in <code>{{.Dir}}</code></span></dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Waiting on disk"}}</dt>
+    <dd class="col-sm-8" data-count="incoming">{{.Waiting}}<span class="text-body-secondary small"> {{th "in %s" (code .Dir)}}</span></dd>
     {{if .Stuck}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Imported, not removed</dt>
-    <dd class="col-sm-8" data-count="incoming-stuck">{{.Stuck}}<span class="text-body-secondary small"> · in the library already, and the folder will not let them be deleted</span></dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Imported, not removed"}}</dt>
+    <dd class="col-sm-8" data-count="incoming-stuck">{{.Stuck}}<span class="text-body-secondary small"> · {{t "in the library already, and the folder will not let them be deleted"}}</span></dd>
     {{end}}
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Imported</dt>
-    <dd class="col-sm-8" data-count="imported">{{.Imported}}{{with .LastRun}}<span class="text-body-secondary small"> · last looked at {{.}}</span>{{end}}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Imported"}}</dt>
+    <dd class="col-sm-8" data-count="imported">{{.Imported}}{{with .LastRun}}<span class="text-body-secondary small"> · {{t "last looked at %s" .}}</span>{{end}}</dd>
     {{end}}
   </dl>
 
   {{/* The machine, in the same fragment so the load and the memory move
        with the rest. A line nothing could read is left out rather than
        shown as a zero. */}}
-  <h2 class="h6 mt-4 mb-3">System</h2>
+  <h2 class="h6 mt-4 mb-3">{{t "System"}}</h2>
   <dl class="row mb-0">
     {{with .Running}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Running since</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Running since"}}</dt>
     <dd class="col-sm-8" data-running>{{.Since}}<span class="text-body-secondary small"> · {{.For}}</span></dd>
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Engines</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Engines"}}</dt>
     <dd class="col-sm-8" data-engines>{{.Database}} · {{.Storage}}</dd>
     {{end}}
 
     {{if .FreeSpace}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Room for files</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Room for files"}}</dt>
     <dd class="col-sm-8" data-free-space>{{.FreeSpace}}</dd>
     {{end}}
 
     {{with .System}}
     {{with .Disk}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">{{if $.System.SharedDisk}}Room left{{else}}Room for scratch{{end}}</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{if $.System.SharedDisk}}{{t "Room left"}}{{else}}{{t "Room for scratch"}}{{end}}</dt>
     <dd class="col-sm-8" data-disk>{{.}}</dd>
     {{end}}
 
     {{with .Memory}}
-    <dt class="col-sm-4 fw-normal text-body-secondary">Memory free</dt>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Memory free"}}</dt>
     <dd class="col-sm-8" data-memory>{{.}}</dd>
     {{end}}
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">CPUs</dt>
-    <dd class="col-sm-8" data-cpus>{{.CPUs}}{{with .Load}}<span class="text-body-secondary small"> · load {{.}}</span>{{end}}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "CPUs"}}</dt>
+    <dd class="col-sm-8" data-cpus>{{.CPUs}}{{with .Load}}<span class="text-body-secondary small"> · {{t "load %s" .}}</span>{{end}}</dd>
 
-    <dt class="col-sm-4 fw-normal text-body-secondary">Platform</dt>
-    <dd class="col-sm-8" data-platform>{{.Platform}}<span class="text-body-secondary small">{{with .Kernel}} · kernel {{.}}{{end}} · {{.Go}}</span></dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{t "Platform"}}</dt>
+    <dd class="col-sm-8" data-platform>{{.Platform}}<span class="text-body-secondary small">{{with .Kernel}} · {{t "kernel %s" .}}{{end}} · {{.Go}}</span></dd>
     {{end}}
   </dl>
 
   {{with .Incoming}}{{with .Error}}
   <p class="alert alert-warning small mt-3 mb-0" role="status">
-    The last sweep of the import folder did not finish: {{.}}
+    {{t "The last sweep of the import folder did not finish: %s" .}}
   </p>
   {{end}}{{end}}
 </div>

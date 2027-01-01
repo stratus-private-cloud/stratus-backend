@@ -156,3 +156,19 @@ func TestAPageIsInTheLanguageAsked(t *testing.T) {
 		}
 	}
 }
+
+// The worker keeps the offline page from when it was installed, so its bytes
+// have to change when the language does or that page stays in the old one.
+func TestTheWorkerIsInstalledAgainWhenTheLanguageChanges(t *testing.T) {
+	bodies := map[string]string{}
+	for _, code := range i18n.Codes() {
+		h := &handler{version: "v1", settings: func() config.Values { return config.Values{Language: code} }}
+		w := httptest.NewRecorder()
+		h.localized(http.HandlerFunc(h.worker)).ServeHTTP(w,
+			httptest.NewRequestWithContext(t.Context(), http.MethodGet, workerPath, nil))
+		bodies[w.Body.String()] = code
+	}
+	if len(bodies) != len(i18n.Codes()) {
+		t.Errorf("%d languages are served %d different workers", len(i18n.Codes()), len(bodies))
+	}
+}

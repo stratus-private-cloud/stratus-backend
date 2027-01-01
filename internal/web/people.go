@@ -133,7 +133,7 @@ func (h *handler) people(w http.ResponseWriter, r *http.Request, user string) {
 		h.render(w, r, http.StatusOK, pagePeople, view{Title: tr(r, "People"), User: user, Gallery: tr(r, "People"), People: &pv})
 		return
 	}
-	pv.State = ix.People.State()
+	pv.State = modelState(r, ix.People.State())
 	if h.namedFace(w, r, user, ix.People, segment) {
 		return
 	}
@@ -461,4 +461,17 @@ func parseFaceCursor(raw string) (db.FaceCursor, error) {
 		return db.FaceCursor{}, errors.New("web: a cursor without an id")
 	}
 	return db.FaceCursor{SortAt: time.UnixMilli(at).UTC(), ID: n}, nil
+}
+
+// modelState is why the faces' models are not ready, in the page's language
+// for the two things internal/embed says in words of its own. Anything else
+// is an error's text, and is shown as it came.
+func modelState(r *http.Request, state string) string {
+	switch state {
+	case "fetching the model":
+		return tr(r, "fetching the model")
+	case "the model has not been needed yet":
+		return tr(r, "the model has not been needed yet")
+	}
+	return state
 }

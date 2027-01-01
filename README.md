@@ -1159,8 +1159,8 @@ parameter.
 **It is in English and in Spanish** (`STRATUS_LANGUAGE`, also on the Settings
 page). Left at `auto` each browser gets the one it asks for with
 `Accept-Language`, so somebody opening a share link reads it in theirs, and
-English when that is neither. What is not translated is the Status page, what
-the protocols answer and the log. Names are never translated: a file, an
+English when that is neither. What is not translated is what the protocols
+answer and the log. Names are never translated: a file, an
 album and a person are called what they are called.
 
 What it does today is sign you in, walk the tree, hand you a file, take one

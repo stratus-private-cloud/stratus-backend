@@ -11,9 +11,9 @@
         {{if .Names}}
         {{if gt (len .Names) 1}}{{th "They will be moved to the %s." (a "/trash/" (t "trash"))}}{{else}}{{th "%s will be moved to the %s." (code (index .Names 0)) (a "/trash/" (t "trash"))}}{{end}}
         {{else if .IsDir}}
-        {{if .Kept}}{{th "%s and everything inside it will be moved to the %s, where it is kept for %d days before it is destroyed for good." (code .Name) (a "/trash/" (t "trash")) .Kept}}{{else}}{{th "%s and everything inside it will be moved to the %s, where it is kept until you delete it from there." (code .Name) (a "/trash/" (t "trash"))}}{{end}}
+        {{if .Kept}}{{th "%s and everything inside it will be moved to the %s, where it is kept for %s before it is destroyed for good." (code .Name) (a "/trash/" (t "trash")) (tn "%d day" "%d days" .Kept)}}{{else}}{{th "%s and everything inside it will be moved to the %s, where it is kept until you delete it from there." (code .Name) (a "/trash/" (t "trash"))}}{{end}}
         {{else}}
-        {{if .Kept}}{{th "%s will be moved to the %s, where it is kept for %d days before it is destroyed for good." (code .Name) (a "/trash/" (t "trash")) .Kept}}{{else}}{{th "%s will be moved to the %s, where it is kept until you delete it from there." (code .Name) (a "/trash/" (t "trash"))}}{{end}}
+        {{if .Kept}}{{th "%s will be moved to the %s, where it is kept for %s before it is destroyed for good." (code .Name) (a "/trash/" (t "trash")) (tn "%d day" "%d days" .Kept)}}{{else}}{{th "%s will be moved to the %s, where it is kept until you delete it from there." (code .Name) (a "/trash/" (t "trash"))}}{{end}}
         {{end}}
       </p>
       <div class="d-flex gap-2">
