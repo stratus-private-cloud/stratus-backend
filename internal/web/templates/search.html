@@ -85,7 +85,7 @@
 {{if .Shows "photos"}}
 <h2 class="h6 text-body-secondary">Photos</h2>
 {{if .Tiles}}
-<div class="row g-1 mb-4">
+<div class="row gx-sm-0 mb-4">
   {{template "photos" .}}
 </div>
 {{else}}
@@ -98,7 +98,7 @@
 {{if and .SearchesContent (.Shows "content")}}
 <h2 class="h6 text-body-secondary">In the photos</h2>
 {{if .ContentTiles}}
-<div class="row g-1 mb-4">
+<div class="row gx-sm-0 mb-4">
   {{range .ContentTiles}}
   {{template "tile" .}}
   {{end}}
