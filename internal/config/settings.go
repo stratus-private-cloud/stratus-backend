@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -75,7 +76,18 @@ type Values struct {
 	// HSTS is whether a response that arrived over HTTPS tells the browser
 	// never to ask this host over plain HTTP again (#631).
 	HSTS bool
+	// Language is what the web UI is written in (#738): LanguageAuto, which
+	// is whatever the browser asks for, or one of Languages.
+	Language string
 }
+
+// LanguageAuto leaves the web UI's language to each request.
+const LanguageAuto = "auto"
+
+// Languages are the ones the web UI has, English first because it is what
+// the pages are written in. internal/web/i18n holds the words, and a test
+// there keeps the two lists the same.
+var Languages = []string{"en", "es"}
 
 // Setting is one of Values as a variable: its name, what it is when nobody
 // set it, and how a value is read. The environment, the stored settings and
@@ -282,6 +294,17 @@ var Settings = []Setting{
 			default:
 				return errors.New("must be auto or off")
 			}
+			return nil
+		},
+	},
+	{
+		Key: "STRATUS_LANGUAGE", Section: "Language", Default: LanguageAuto, Choices: append([]string{LanguageAuto}, Languages...),
+		Help: "The language of these pages; auto is the one the browser asks for, and English when that is not one of them.",
+		apply: func(v *Values, raw string) error {
+			if raw != LanguageAuto && !slices.Contains(Languages, raw) {
+				return errors.New("must be auto or one of the languages there are")
+			}
+			v.Language = raw
 			return nil
 		},
 	},

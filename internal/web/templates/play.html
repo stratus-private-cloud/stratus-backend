@@ -1,9 +1,9 @@
 {{define "content" -}}
 <div class="d-flex align-items-baseline gap-3 mb-3">
   <h1 class="h5 mb-0 text-truncate">{{.Name}}</h1>
-  <a class="small" href="{{.Film.Direct}}">Open the file</a>
-  {{if .Film.Delete}}<a class="small link-danger ms-auto" href="{{.Film.Delete}}">Delete</a>{{end}}
-  <a class="small{{if not .Film.Delete}} ms-auto{{end}}" href="{{.Back}}">Back</a>
+  <a class="small" href="{{.Film.Direct}}">{{t "Open the file"}}</a>
+  {{if .Film.Delete}}<a class="small link-danger ms-auto" href="{{.Film.Delete}}">{{t "Delete"}}</a>{{end}}
+  <a class="small{{if not .Film.Delete}} ms-auto{{end}}" href="{{.Back}}">{{t "Back"}}</a>
 </div>
 {{/* Two sources, and which one plays is the browser's own answer: the
      playlist first, which Safari takes natively and every other browser
@@ -20,7 +20,7 @@
   {{- end}}
   <source src="{{.Film.Source}}">
   {{- if .Film.Subtitles}}
-  <track kind="subtitles" label="Subtitles" src="{{.Film.Subtitles}}" default>
+  <track kind="subtitles" label="{{t "Subtitles"}}" src="{{.Film.Subtitles}}" default>
   {{- end}}
 </video>
 {{- end}}

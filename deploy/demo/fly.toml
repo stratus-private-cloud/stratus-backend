@@ -92,6 +92,8 @@ kill_timeout = 75
   STRATUS_FACES_MODEL = "/demo/faces-model"
   TZ = "UTC"
   STRATUS_WEEK_START = "monday"
+  # Each visitor reads the demo in the language their browser asks for (#738).
+  STRATUS_LANGUAGE = "auto"
   STRATUS_LOG_LEVEL = "info"
   STRATUS_BACKUP_INTERVAL = "24h"
   STRATUS_BACKUP_DIR = "stratus-db-backups"

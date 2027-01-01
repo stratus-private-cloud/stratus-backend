@@ -159,3 +159,20 @@ func TestSFTPIsOffAndOnAPortUntilSaidOtherwise(t *testing.T) {
 		}
 	}
 }
+
+func TestTheLanguageIsAutoOrOneThereIs(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string]string{"": "auto", "auto": "auto", "en": "en", "es": "es"} {
+		cfg, err := config.Load(func(key string) string {
+			return map[string]string{"STRATUS_LANGUAGE": raw}[key]
+		})
+		if err != nil || cfg.Language != want {
+			t.Errorf("STRATUS_LANGUAGE=%q is %q, %v, want %q", raw, cfg.Language, err, want)
+		}
+	}
+	if _, err := config.Load(func(key string) string {
+		return map[string]string{"STRATUS_LANGUAGE": "tlh"}[key]
+	}); err == nil {
+		t.Error("Load took STRATUS_LANGUAGE=tlh, which nobody has written the pages in")
+	}
+}

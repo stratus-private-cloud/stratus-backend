@@ -8,12 +8,12 @@
     </div>
   </div>
   <div class="col">
-    <h1 class="h4 mb-1">{{$.Name}}{{if .Starred}} <span class="text-warning" title="Starred">♥</span>{{end}}</h1>
+    <h1 class="h4 mb-1">{{$.Name}}{{if .Starred}} <span class="text-warning" title="{{t "Starred"}}">♥</span>{{end}}</h1>
     <p class="mb-1"><a href="{{.ArtistHref}}">{{.Artist}}</a></p>
     <p class="small text-body-secondary mb-3">
-      {{- if .Year}}{{.Year}} · {{end}}{{if .Genre}}{{.Genre}} · {{end}}{{len .Tracks}} track{{if ne (len .Tracks) 1}}s{{end}}
+      {{- if .Year}}{{.Year}} · {{end}}{{if .Genre}}{{.Genre}} · {{end}}{{tn "%d track" "%d tracks" (len .Tracks)}}
       {{- if .Duration}} · {{.Duration}}{{end}}
-      {{- if .Rating}} · <span class="text-warning" title="Rating">{{.Rating}}</span>{{end}}
+      {{- if .Rating}} · <span class="text-warning" title="{{t "Rating"}}">{{.Rating}}</span>{{end}}
     </p>
     <ol class="list-group">
       {{range .Tracks}}
@@ -21,10 +21,10 @@
         <div class="d-flex align-items-baseline gap-2">
           <span class="small text-body-secondary">{{if .Number}}{{.Number}}{{end}}</span>
           {{template "playLink" .}}
-          {{if .Starred}}<span class="text-warning" title="Starred">♥</span>{{end}}
-          {{if .Rating}}<span class="small text-warning" title="Rating">{{.Rating}}</span>{{end}}
+          {{if .Starred}}<span class="text-warning" title="{{t "Starred"}}">♥</span>{{end}}
+          {{if .Rating}}<span class="small text-warning" title="{{t "Rating"}}">{{.Rating}}</span>{{end}}
           <span class="ms-auto small text-body-secondary text-nowrap">
-            {{- if .Plays}}{{.Plays}} play{{if ne .Plays 1}}s{{end}} · {{end}}{{.Duration}}</span>
+            {{- if .Plays}}{{tn "%d play" "%d plays" .Plays}} · {{end}}{{.Duration}}</span>
         </div>
         {{/* The words, when outside sources had them (#217), folded away:
              most people press play, and a page of lyrics between every two
@@ -32,7 +32,7 @@
              <details> rather than a script, which is the deal every
              disclosure here has. */}}
         {{if .Lyrics}}<details class="mt-1">
-          <summary class="small text-body-secondary">Lyrics</summary>
+          <summary class="small text-body-secondary">{{t "Lyrics"}}</summary>
           <p class="small mb-0">{{range .Lyrics}}{{.}}<br>{{end}}</p>
         </details>{{end}}
       </li>

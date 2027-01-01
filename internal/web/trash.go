@@ -51,7 +51,7 @@ const trashFragment = "deletions"
 func (h *handler) trash(w http.ResponseWriter, r *http.Request, user string) {
 	after, err := parseTrashCursor(r.URL.Query().Get("after"))
 	if err != nil {
-		h.badRequest(w, user, "That is not a place in the trash to carry on from.")
+		h.badRequest(w, r, user, tr(r, "That is not a place in the trash to carry on from."))
 		return
 	}
 
@@ -74,7 +74,7 @@ func (h *handler) trash(w http.ResponseWriter, r *http.Request, user string) {
 	}
 
 	v := view{
-		Title: "Trash", User: user, Here: trashPrefix, Action: emptyPath,
+		Title: tr(r, "Trash"), User: user, Here: trashPrefix, Action: emptyPath,
 		Deletions: deletions(page),
 		TrashSize: humanBytes(totals.Bytes),
 		Kept:      h.keptDays(),
@@ -100,10 +100,10 @@ func (h *handler) trash(w http.ResponseWriter, r *http.Request, user string) {
 	v.Unaccounted = deletions(unaccounted)
 
 	if r.Header.Get("HX-Request") == "true" {
-		h.renderTemplate(w, http.StatusOK, pageTrash, trashFragment, v)
+		h.renderTemplate(w, r, http.StatusOK, pageTrash, trashFragment, v)
 		return
 	}
-	h.render(w, http.StatusOK, pageTrash, v)
+	h.render(w, r, http.StatusOK, pageTrash, v)
 }
 
 // destroyForm asks before throwing a deletion away for good, which is the one
@@ -112,10 +112,10 @@ func (h *handler) trash(w http.ResponseWriter, r *http.Request, user string) {
 func (h *handler) destroyForm(w http.ResponseWriter, r *http.Request, user string) {
 	batch := r.PathValue("batch")
 	v := view{
-		Title: "Delete for good", User: user,
+		Title: tr(r, "Delete for good"), User: user,
 		Name: batch, Action: destroyPrefix + url.PathEscape(batch), Back: trashPrefix,
 	}
-	h.render(w, http.StatusOK, pageDestroy, v)
+	h.render(w, r, http.StatusOK, pageDestroy, v)
 }
 
 // destroy throws one deletion away for good: this reader's own, or one of the
@@ -150,8 +150,8 @@ func (h *handler) emptyForm(w http.ResponseWriter, r *http.Request, user string)
 		}
 		held += totals.Bytes
 	}
-	h.render(w, http.StatusOK, pageEmpty, view{
-		Title: "Empty the trash", User: user,
+	h.render(w, r, http.StatusOK, pageEmpty, view{
+		Title: tr(r, "Empty the trash"), User: user,
 		Action: emptyPath, Back: trashPrefix, TrashSize: humanBytes(held),
 	})
 }
@@ -216,7 +216,7 @@ type deletion struct {
 	// In is the folder it was in, empty at the root, so that two deletions of
 	// the same name are told apart.
 	In      string
-	Files   int64
+	Files   int
 	Size    string
 	When    string
 	Destroy string
@@ -230,17 +230,17 @@ func deletions(batches []db.TrashBatch) []deletion {
 			ID:      b.ID,
 			Name:    path.Base(b.Root),
 			In:      db.ParentOf(b.Root),
-			Files:   b.Files,
+			Files:   int(b.Files),
 			Size:    humanBytes(b.Bytes),
 			When:    b.DeletedAt.Format("2006-01-02 15:04"),
 			Destroy: destroyPrefix + url.PathEscape(b.ID),
 			Restore: restorePrefix + url.PathEscape(b.ID),
 		}
 		// A sweep's batch has no root, because nothing in it has a path. It
-		// is named by what it is and offers no way back: the name was in the
-		// index that went wrong.
+		// is named by what it is, which the page says in its own language,
+		// and offers no way back: the name was in the index that went wrong.
 		if b.Root == "" {
-			row.Name = "found by the sweep"
+			row.Name = ""
 			row.Restore = ""
 		}
 		out = append(out, row)

@@ -11,10 +11,10 @@
     <div class="row g-2 align-items-center">
       <div class="col">
         <input class="form-control" type="file" name="file" multiple required
-               aria-label="Files to upload here">
+               aria-label="{{t "Files to upload here"}}">
       </div>
       <div class="col-auto">
-        <button class="btn btn-primary" type="submit">Upload</button>
+        <button class="btn btn-primary" type="submit">{{t "Upload"}}</button>
       </div>
     </div>
   </form>
@@ -25,10 +25,10 @@
     <div class="row g-2 align-items-center">
       <div class="col">
         <input class="form-control" type="text" name="name" required
-               placeholder="New folder" aria-label="Name of the new folder">
+               placeholder="{{t "New folder"}}" aria-label="{{t "Name of the new folder"}}">
       </div>
       <div class="col-auto">
-        <button class="btn btn-outline-secondary" type="submit">Create</button>
+        <button class="btn btn-outline-secondary" type="submit">{{t "Create"}}</button>
       </div>
     </div>
   </form>
@@ -42,13 +42,13 @@
 <div class="d-flex align-items-baseline gap-2 small mb-2">
   {{if .Select}}
   <form id="selection" method="post" action="{{.Select}}">
-    <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{.MoveTo}}">Move selected</button>
-    <button class="btn btn-sm btn-outline-danger" type="submit">Delete selected</button>
+    <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{.MoveTo}}">{{t "Move selected"}}</button>
+    <button class="btn btn-sm btn-outline-danger" type="submit">{{t "Delete selected"}}</button>
   </form>
   {{end}}
   {{/* A plain link: the answer is a file, and download keeps a browser from
        navigating to it. */}}
-  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{.Zip}}" download>Download as zip</a>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{.Zip}}" download>{{t "Download as zip"}}</a>
 </div>
 
 {{/* On a phone the card reaches both edges: the row's negative margins are
@@ -63,14 +63,14 @@
           {{/* Shown by select.js: selecting everything is a script's job, and
                with none the boxes are ticked one by one. */}}
           {{if .Select}}<th scope="col"><input class="form-check-input d-none" type="checkbox"
-            data-selects="selection" aria-label="Select every row shown"></th>{{end}}
+            data-selects="selection" aria-label="{{t "Select every row shown"}}"></th>{{end}}
           {{range .Columns}}
           <th scope="col" class="{{.Class}}" aria-sort="{{.Sorted}}">
             <a class="link-body-emphasis text-decoration-none"
                href="{{.Href}}">{{.Label}}{{with .Arrow}} {{.}}{{end}}</a>
           </th>
           {{end}}
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
+          <th scope="col"><span class="visually-hidden">{{t "Actions"}}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -90,11 +90,9 @@
 <div class="card">
   <div class="card-body text-body-secondary">
     {{- if .Shared}}
-    This folder is empty.
+    {{t "This folder is empty."}}
     {{- else}}
-    This folder is empty. Put something in it above, or point a WebDAV client —
-    rclone, Finder, Nautilus or FolderSync — at <code>/files/</code>, which is
-    this same tree.
+    {{th "This folder is empty. Put something in it above, or point a WebDAV client — rclone, Finder, Nautilus or FolderSync — at %s, which is this same tree." (code "/files/")}}
     {{- end}}
   </div>
 </div>

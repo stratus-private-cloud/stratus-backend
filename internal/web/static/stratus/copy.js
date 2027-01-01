@@ -28,7 +28,8 @@ document.querySelectorAll("[data-copies]").forEach(function (button) {
     }
     navigator.clipboard.writeText(field.value).then(function () {
       var was = button.textContent;
-      button.textContent = "Copied";
+      // Both words are the page's, in its language (#738).
+      button.textContent = button.getAttribute("data-copied");
       setTimeout(function () {
         button.textContent = was;
       }, 1500);
@@ -36,7 +37,7 @@ document.querySelectorAll("[data-copies]").forEach(function (button) {
   }
 
   if (shares) {
-    button.textContent = "Share";
+    button.textContent = button.getAttribute("data-share");
   }
   button.classList.remove("d-none");
   button.addEventListener("click", function () {

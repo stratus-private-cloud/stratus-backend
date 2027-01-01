@@ -62,7 +62,7 @@ func (h *handler) targetOf(w http.ResponseWriter, r *http.Request, user string) 
 		return "", db.File{}, false
 	}
 	if target == "" {
-		h.badRequest(w, user, "There is nothing there to change.")
+		h.badRequest(w, r, user, tr(r, "There is nothing there to change."))
 		return "", db.File{}, false
 	}
 	f, err := h.files.Stat(r.Context(), user, target)
@@ -111,13 +111,13 @@ type crumb struct {
 // would strand a visitor two levels down with no way back to what they were
 // sent. So the trail is the share, then what is under it, and every step of it
 // carries the signature.
-func crumbs(dir, token, root string) []crumb {
+func crumbs(r *http.Request, dir, token, root string) []crumb {
 	var trail []crumb
 	walked := ""
 	segments := below(dir, root)
 
 	if token == "" {
-		trail = append(trail, crumb{Name: "Files", Href: filesPrefix})
+		trail = append(trail, crumb{Name: tr(r, "Files"), Href: filesPrefix})
 	} else {
 		trail = append(trail, crumb{Name: pageTitle(root), Href: shared(href(root), token)})
 		walked = root

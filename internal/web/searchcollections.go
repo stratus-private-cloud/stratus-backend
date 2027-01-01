@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -67,7 +68,8 @@ func matches(term []string, texts ...string) bool {
 // findEvents is every event of every calendar whose title, place or
 // description holds the term, newest first: a repeating event once, by the
 // event its instances come from.
-func (h *handler) findEvents(ctx context.Context, user, term string) []foundEvent {
+func (h *handler) findEvents(r *http.Request, user, term string) []foundEvent {
+	ctx := r.Context()
 	if h.calendars == nil {
 		return nil
 	}
@@ -99,12 +101,12 @@ func (h *handler) findEvents(ctx context.Context, user, term string) []foundEven
 				Calendar: displayName(c), Repeats: repeats(ev) != "",
 			}
 			if row.Summary == "" {
-				row.Summary = "(no title)"
+				row.Summary = tr(r, "(no title)")
 			}
 			if ev.Props.Get(ical.PropDateTimeStart) != nil {
 				if occ, err := calendar.When(ev, zone); err == nil {
 					row.start = occ.Start
-					row.When = occ.Start.Format("Mon 2 Jan 2006")
+					row.When = dated(r, occ.Start, "Mon 2 Jan 2006")
 					if !occ.AllDay {
 						row.When += ", " + occ.Start.Format("15:04")
 					}
@@ -138,7 +140,7 @@ func (h *handler) findPeople(ctx context.Context, term string) []personTile {
 			continue
 		}
 		name := names[p.ID]
-		out = append(out, personTile{Name: name, Href: personHref(name), Thumb: personCoverURL(name, p.Cover), Faces: p.Faces})
+		out = append(out, personTile{Name: name, Href: personHref(name), Thumb: personCoverURL(name, p.Cover), Faces: int(p.Faces)})
 	}
 	slices.SortStableFunc(out, func(a, b personTile) int { return db.CompareNames(a.Name, b.Name) })
 	return out

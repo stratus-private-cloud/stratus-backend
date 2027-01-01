@@ -223,13 +223,13 @@ func (h *handler) passkeyLogin(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, auth.ErrTooManyAttempts):
 		w.Header().Set("Retry-After", "2")
-		h.render(w, http.StatusTooManyRequests, pageLogin, h.withPasskey(r, view{
-			Title: "Sign in", Next: next, Error: "Too many attempts. Try again in a moment.",
+		h.render(w, r, http.StatusTooManyRequests, pageLogin, h.withPasskey(r, view{
+			Title: tr(r, "Sign in"), Next: next, Error: tr(r, "Too many attempts. Try again in a moment."),
 		}))
 		return
 	case errors.Is(err, errPasskey):
-		h.render(w, http.StatusUnauthorized, pageLogin, h.withPasskey(r, view{
-			Title: "Sign in", Next: next, Error: "That passkey did not sign you in.",
+		h.render(w, r, http.StatusUnauthorized, pageLogin, h.withPasskey(r, view{
+			Title: tr(r, "Sign in"), Next: next, Error: tr(r, "That passkey did not sign you in."),
 		}))
 		return
 	case err != nil:
@@ -305,6 +305,8 @@ type passkeyRow struct {
 	ID, Name, Host string
 	Created        time.Time
 	LastUsed       time.Time
+	// Added and Used are those two as the page writes them.
+	Added, Used string
 }
 
 // passkeysView is the passkeys page: what there is, and the ceremony that
@@ -339,6 +341,7 @@ func (h *handler) renderPasskeys(w http.ResponseWriter, r *http.Request, user st
 	for _, p := range all {
 		pv.Rows = append(pv.Rows, passkeyRow{
 			ID: base64.RawURLEncoding.EncodeToString(p.ID), Name: p.Name, Host: p.RPID, Created: p.Created, LastUsed: p.LastUsed,
+			Added: dated(r, p.Created, "2 Jan 2006"), Used: dated(r, p.LastUsed, "2 Jan 2006"),
 		})
 	}
 	_, owner := h.holding(r.Context(), all, rpID)
@@ -349,8 +352,8 @@ func (h *handler) renderPasskeys(w http.ResponseWriter, r *http.Request, user st
 		h.fail(w, r, user, err)
 		return
 	}
-	h.render(w, status, pagePasskeys, view{
-		Title: "Passkeys", User: user, Passkeys: pv, Error: problem, Notice: notice,
+	h.render(w, r, status, pagePasskeys, view{
+		Title: tr(r, "Passkeys"), User: user, Passkeys: pv, Error: problem, Notice: notice,
 	})
 }
 
@@ -360,16 +363,16 @@ func (h *handler) renderPasskeys(w http.ResponseWriter, r *http.Request, user st
 func (h *handler) addPasskey(w http.ResponseWriter, r *http.Request, user string) {
 	ctx := r.Context()
 	if err := h.verifier.Verify(ctx, user, r.PostFormValue("password")); err != nil {
-		problem := "That is not the password."
+		problem := tr(r, "That is not the password.")
 		if errors.Is(err, auth.ErrTooManyAttempts) {
-			problem = "Too many attempts. Try again in a moment."
+			problem = tr(r, "Too many attempts. Try again in a moment.")
 		}
 		h.renderPasskeys(w, r, user, http.StatusUnauthorized, problem, "")
 		return
 	}
 	name := strings.TrimSpace(r.PostFormValue("name"))
 	if name == "" || utf8.RuneCountInString(name) > passkeyNameMax {
-		h.renderPasskeys(w, r, user, http.StatusBadRequest, "A passkey needs a name, of 64 characters at most.", "")
+		h.renderPasskeys(w, r, user, http.StatusBadRequest, tr(r, "A passkey needs a name, of 64 characters at most."), "")
 		return
 	}
 	wa, rpID, err := relyingParty(r)
@@ -379,12 +382,12 @@ func (h *handler) addPasskey(w http.ResponseWriter, r *http.Request, user string
 	}
 	data, ok := h.ceremonies.take(r.PostFormValue("ceremony"), rpID, time.Now())
 	if !ok {
-		h.renderPasskeys(w, r, user, http.StatusBadRequest, "That took too long. Try again.", "")
+		h.renderPasskeys(w, r, user, http.StatusBadRequest, tr(r, "That took too long. Try again."), "")
 		return
 	}
 	parsed, err := protocol.ParseCredentialCreationResponseBytes([]byte(r.PostFormValue("credential")))
 	if err != nil {
-		h.renderPasskeys(w, r, user, http.StatusBadRequest, "The browser did not make a passkey.", "")
+		h.renderPasskeys(w, r, user, http.StatusBadRequest, tr(r, "The browser did not make a passkey."), "")
 		return
 	}
 	_, owner, err := h.passkeysFor(ctx, rpID)
@@ -395,7 +398,7 @@ func (h *handler) addPasskey(w http.ResponseWriter, r *http.Request, user string
 	cred, err := wa.CreateCredential(owner, data, parsed)
 	if err != nil {
 		slog.InfoContext(ctx, "a new passkey was refused", "err", err)
-		h.renderPasskeys(w, r, user, http.StatusBadRequest, "That passkey could not be checked.", "")
+		h.renderPasskeys(w, r, user, http.StatusBadRequest, tr(r, "That passkey could not be checked."), "")
 		return
 	}
 	encoded, err := json.Marshal(cred)
@@ -409,7 +412,7 @@ func (h *handler) addPasskey(w http.ResponseWriter, r *http.Request, user string
 		h.fail(w, r, user, err)
 		return
 	}
-	h.renderPasskeys(w, r, user, http.StatusOK, "", "The passkey was added.")
+	h.renderPasskeys(w, r, user, http.StatusOK, "", tr(r, "The passkey was added."))
 }
 
 // deletePasskey forgets one. Sessions it opened stay open: a session is
@@ -417,7 +420,7 @@ func (h *handler) addPasskey(w http.ResponseWriter, r *http.Request, user string
 func (h *handler) deletePasskey(w http.ResponseWriter, r *http.Request, user string) {
 	id, err := base64.RawURLEncoding.DecodeString(r.PostFormValue("id"))
 	if err != nil {
-		h.badRequest(w, user, "That is not a passkey.")
+		h.badRequest(w, r, user, tr(r, "That is not a passkey."))
 		return
 	}
 	switch err := h.passkeys.DeletePasskey(r.Context(), id); {
@@ -428,5 +431,5 @@ func (h *handler) deletePasskey(w http.ResponseWriter, r *http.Request, user str
 		h.fail(w, r, user, err)
 		return
 	}
-	h.renderPasskeys(w, r, user, http.StatusOK, "", "The passkey was removed.")
+	h.renderPasskeys(w, r, user, http.StatusOK, "", tr(r, "The passkey was removed."))
 }

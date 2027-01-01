@@ -22,42 +22,42 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, user string, err 
 	case r.Context().Err() != nil && errors.Is(err, r.Context().Err()):
 		return
 	case errors.Is(err, db.ErrNotFound), errors.Is(err, storage.ErrNotFound):
-		h.render(w, http.StatusNotFound, pageError, view{
-			Title: "Not found", User: user,
-			Message: "There is nothing at " + r.URL.Path + ".",
+		h.render(w, r, http.StatusNotFound, pageError, view{
+			Title: tr(r, "Not found"), User: user,
+			Message: tr(r, "There is nothing at %s.", r.URL.Path),
 		})
 	case errors.Is(err, db.ErrInvalidPath), errors.Is(err, storage.ErrInvalidKey):
-		h.render(w, http.StatusBadRequest, pageError, view{
-			Title: "Bad request", User: user,
-			Message: "That is not a path this server can answer.",
+		h.render(w, r, http.StatusBadRequest, pageError, view{
+			Title: tr(r, "Bad request"), User: user,
+			Message: tr(r, "That is not a path this server can answer."),
 		})
 	// 409 rather than 400, for the reason WebDAV gives it: the request is
 	// inconsistent with the tree rather than malformed.
 	case errors.Is(err, db.ErrConflict):
-		h.render(w, http.StatusConflict, pageError, view{
-			Title: "Not possible here", User: user,
-			Message: "Something is already in the way of that.",
+		h.render(w, r, http.StatusConflict, pageError, view{
+			Title: tr(r, "Not possible here"), User: user,
+			Message: tr(r, "Something is already in the way of that."),
 		})
 	case errors.Is(err, files.ErrLocked):
-		h.render(w, http.StatusLocked, pageError, view{
-			Title: "Locked", User: user,
-			Message: "Another program has that open and has asked that nothing else change it. Try again once it is closed.",
+		h.render(w, r, http.StatusLocked, pageError, view{
+			Title: tr(r, "Locked"), User: user,
+			Message: tr(r, "Another program has that open and has asked that nothing else change it. Try again once it is closed."),
 		})
 	// The store's outage rather than this server's fault (#609).
 	case errors.Is(err, storage.ErrUnavailable):
 		slog.WarnContext(r.Context(), "serving a page", "path", r.URL.Path, "err", err)
 		w.Header().Set("Retry-After", storage.RetryAfter)
-		h.render(w, http.StatusServiceUnavailable, pageError, view{
-			Title: "Storage unavailable", User: user,
-			Message: "The storage behind this server is not answering. Try again in a moment.",
+		h.render(w, r, http.StatusServiceUnavailable, pageError, view{
+			Title: tr(r, "Storage unavailable"), User: user,
+			Message: tr(r, "The storage behind this server is not answering. Try again in a moment."),
 		})
 	default:
 		// Anything else is this server's fault, so it is logged here and
 		// described in no detail there.
 		slog.ErrorContext(r.Context(), "serving a page", "path", r.URL.Path, "err", err)
-		h.render(w, http.StatusInternalServerError, pageError, view{
-			Title: "Something went wrong", User: user,
-			Message: "The server could not answer that. The log has the detail.",
+		h.render(w, r, http.StatusInternalServerError, pageError, view{
+			Title: tr(r, "Something went wrong"), User: user,
+			Message: tr(r, "The server could not answer that. The log has the detail."),
 		})
 	}
 }
@@ -75,16 +75,16 @@ func redirectLocal(w http.ResponseWriter, r *http.Request, target string) {
 
 // badRequest is the answer to a form that was never going to work. It is the
 // client's mistake, so it says what it can and no more.
-func (h *handler) badRequest(w http.ResponseWriter, user, message string) {
-	h.render(w, http.StatusBadRequest, pageError, view{
-		Title: "Bad request", User: user, Message: message,
+func (h *handler) badRequest(w http.ResponseWriter, r *http.Request, user, message string) {
+	h.render(w, r, http.StatusBadRequest, pageError, view{
+		Title: tr(r, "Bad request"), User: user, Message: message,
 	})
 }
 
 // forbidden is the answer to a link that is not good any more. No User on the
 // view, because whoever is reading this has no account here.
-func (h *handler) forbidden(w http.ResponseWriter, message string) {
-	h.render(w, http.StatusForbidden, pageError, view{
-		Title: "Not available", Message: message,
+func (h *handler) forbidden(w http.ResponseWriter, r *http.Request, message string) {
+	h.render(w, r, http.StatusForbidden, pageError, view{
+		Title: tr(r, "Not available"), Message: message,
 	})
 }

@@ -20,12 +20,12 @@ func (h *handler) moveSelected(w http.ResponseWriter, r *http.Request, user stri
 		return
 	}
 	v := view{
-		Title: "Move", User: user,
+		Title: tr(r, "Move"), User: user,
 		Names: names, Action: link(movePrefix, dir), Back: href(dir),
 		To: "/" + dir,
 	}
 	if !r.PostForm.Has("to") {
-		h.render(w, http.StatusOK, pageMove, v)
+		h.render(w, r, http.StatusOK, pageMove, v)
 		return
 	}
 
@@ -39,8 +39,8 @@ func (h *handler) moveSelected(w http.ResponseWriter, r *http.Request, user stri
 	}
 	switch {
 	case errors.Is(err, db.ErrNotFound), errors.Is(err, db.ErrInvalidPath):
-		v.Error = "There is no folder by that name."
-		h.render(w, http.StatusUnprocessableEntity, pageMove, v)
+		v.Error = tr(r, "There is no folder by that name.")
+		h.render(w, r, http.StatusUnprocessableEntity, pageMove, v)
 		return
 	case err != nil:
 		h.fail(w, r, user, err)
@@ -67,8 +67,8 @@ func (h *handler) moveSelected(w http.ResponseWriter, r *http.Request, user stri
 	}
 	if len(stayed) > 0 {
 		v.Names = stayed
-		v.Error = "Not moved: the name is taken there already, or it is a folder being moved into itself."
-		h.render(w, http.StatusConflict, pageMove, v)
+		v.Error = tr(r, "Not moved: the name is taken there already, or it is a folder being moved into itself.")
+		h.render(w, r, http.StatusConflict, pageMove, v)
 		return
 	}
 	redirectLocal(w, r, href(dest))

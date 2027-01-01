@@ -192,7 +192,7 @@ func (h *handler) play(w http.ResponseWriter, r *http.Request, user string, f db
 		}
 	}
 	w.Header().Set("Content-Security-Policy", playerPolicy)
-	h.render(w, http.StatusOK, pagePlay, v)
+	h.render(w, r, http.StatusOK, pagePlay, v)
 }
 
 // encoding is a film's re-encode, when this machine makes them and the film

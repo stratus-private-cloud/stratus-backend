@@ -32,12 +32,14 @@ type shareLifetime struct {
 	For   time.Duration
 }
 
-// shareLives are the expiries offered.
-var shareLives = []shareLifetime{
-	{"1d", "a day", 24 * time.Hour},
-	{"7d", "a week", 7 * 24 * time.Hour},
-	{"30d", "a month", 30 * 24 * time.Hour},
-	{"never", "until the password changes", 0},
+// shareLives are the expiries offered, named in the request's language.
+func shareLives(r *http.Request) []shareLifetime {
+	return []shareLifetime{
+		{"1d", tr(r, "a day"), 24 * time.Hour},
+		{"7d", tr(r, "a week"), 7 * 24 * time.Hour},
+		{"30d", tr(r, "a month"), 30 * 24 * time.Hour},
+		{"never", tr(r, "until the password changes"), 0},
+	}
 }
 
 func (h *handler) shareForm(w http.ResponseWriter, r *http.Request, user string) {
@@ -45,11 +47,11 @@ func (h *handler) shareForm(w http.ResponseWriter, r *http.Request, user string)
 	if !ok {
 		return
 	}
-	h.render(w, http.StatusOK, pageShare, view{
-		Title: "Share", User: user,
+	h.render(w, r, http.StatusOK, pageShare, view{
+		Title: tr(r, "Share"), User: user,
 		Name: path.Base(target), IsDir: f.IsDir,
 		Action: link(sharePrefix, target), Back: href(db.ParentOf(target)),
-		Lives: shareLives,
+		Lives: shareLives(r),
 	})
 }
 
@@ -63,9 +65,9 @@ func (h *handler) share(w http.ResponseWriter, r *http.Request, user string) {
 		return
 	}
 
-	life, ok := shareLife(r.PostFormValue("life"))
+	life, ok := shareLife(r, r.PostFormValue("life"))
 	if !ok {
-		h.badRequest(w, user, "That is not one of the lifetimes on offer.")
+		h.badRequest(w, r, user, tr(r, "That is not one of the lifetimes on offer."))
 		return
 	}
 	var expires time.Time
@@ -77,12 +79,12 @@ func (h *handler) share(w http.ResponseWriter, r *http.Request, user string) {
 	// link of its own; a file link is one file.
 	token := h.shares.Issue(user, target, f.IsDir, expires)
 
-	h.render(w, http.StatusOK, pageShared, view{
-		Title: "Share", User: user,
+	h.render(w, r, http.StatusOK, pageShared, view{
+		Title: tr(r, "Share"), User: user,
 		Name: path.Base(target), IsDir: f.IsDir,
 		Back:    href(db.ParentOf(target)),
 		Link:    absolute(r, shared(href(target), token)),
-		Expires: expiryLabel(expires),
+		Expires: expiryLabel(r, expires),
 	})
 }
 
@@ -127,8 +129,8 @@ func absolute(r *http.Request, path string) string {
 	return scheme + "://" + r.Host + path
 }
 
-func shareLife(value string) (time.Duration, bool) {
-	for _, life := range shareLives {
+func shareLife(r *http.Request, value string) (time.Duration, bool) {
+	for _, life := range shareLives(r) {
 		if life.Value == value {
 			return life.For, true
 		}
@@ -136,9 +138,9 @@ func shareLife(value string) (time.Duration, bool) {
 	return 0, false
 }
 
-func expiryLabel(expires time.Time) string {
+func expiryLabel(r *http.Request, expires time.Time) string {
 	if expires.IsZero() {
 		return ""
 	}
-	return expires.UTC().Format("2 January 2006, 15:04 MST")
+	return dated(r, expires.UTC(), "2 January 2006, 15:04 MST")
 }

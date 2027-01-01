@@ -426,7 +426,7 @@ func Handler(d Deps) http.Handler {
 	mux.Handle("GET /static/", assets())
 	mux.HandleFunc("/", h.notFound)
 
-	return secureHeaders(http.NewCrossOriginProtection().Handler(boundedForms(mux, h.postRedirectGet(mux))))
+	return secureHeaders(h.localized(http.NewCrossOriginProtection().Handler(boundedForms(mux, h.postRedirectGet(mux)))))
 }
 
 func (h *handler) notFound(w http.ResponseWriter, r *http.Request) {

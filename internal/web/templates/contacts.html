@@ -6,10 +6,10 @@
 <div class="d-flex align-items-start gap-2 mb-3">
   <div class="me-auto">
     <h1 class="h4 mb-0">{{.Name}}</h1>
-    <div class="small text-body-secondary">{{.Count}} {{if eq .Count 1}}contact{{else}}contacts{{end}}</div>
+    <div class="small text-body-secondary">{{tn "%d contact" "%d contacts" .Count}}</div>
   </div>
-  <a class="btn btn-sm btn-outline-secondary" href="/connect">Sync with a phone</a>
-  <a class="btn btn-sm btn-primary" href="{{.New}}">New contact</a>
+  <a class="btn btn-sm btn-outline-secondary" href="/connect">{{t "Sync with a phone"}}</a>
+  <a class="btn btn-sm btn-primary" href="{{.New}}">{{t "New contact"}}</a>
 </div>
 
 {{if .Others}}
@@ -28,20 +28,20 @@
   <div class="list-group-item">
     <div class="d-flex gap-2">
       <div class="fw-semibold text-break me-auto">{{.Name}}</div>
-      <a class="small" href="{{.Edit}}">Edit</a>
+      <a class="small" href="{{.Edit}}">{{t "Edit"}}</a>
     </div>
     {{if or .Org .Title}}<div class="small text-body-secondary">{{.Title}}{{if and .Org .Title}} · {{end}}{{.Org}}</div>{{end}}
     {{range .Phones}}<div class="small">{{if .Href}}<a href="{{.Href}}">{{.Number}}</a>{{else}}{{.Number}}{{end}}{{with .Kind}} <span class="text-body-secondary">{{.}}</span>{{end}}</div>{{end}}
     {{range .Emails}}<div class="small text-break"><a href="mailto:{{.}}">{{.}}</a></div>{{end}}
     {{range .Addresses}}<div class="small text-body-secondary">{{.}}</div>{{end}}
-    {{with .Birthday}}<div class="small text-body-secondary">born {{.}}</div>{{end}}
+    {{with .Birthday}}<div class="small text-body-secondary">{{t "born %s" .}}</div>{{end}}
     {{with .Note}}<div class="small text-body-secondary text-break">{{.}}</div>{{end}}
   </div>
   {{end}}
 </div>
 {{end}}
 {{else}}
-<div class="card"><div class="card-body text-body-secondary">No contacts in this address book.</div></div>
+<div class="card"><div class="card-body text-body-secondary">{{t "No contacts in this address book."}}</div></div>
 {{end}}
 {{end}}
 {{- end}}

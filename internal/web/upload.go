@@ -43,7 +43,7 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 	if err != nil {
 		// Not the tree's fault and not a path: whatever was posted, it was not
 		// a form with files in it.
-		h.badRequest(w, user, "That was not a file upload.")
+		h.badRequest(w, r, user, tr(r, "That was not a file upload."))
 		return
 	}
 
@@ -57,7 +57,7 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 			// A body this server cannot read to the end is the sender's to fix,
 			// whether it was truncated on the way or malformed to begin with --
 			// a header with a control character in it lands here too.
-			h.badRequest(w, user, "The upload did not arrive whole.")
+			h.badRequest(w, r, user, tr(r, "The upload did not arrive whole."))
 			return
 		}
 		// A part with no filename is an ordinary form field, not a file.
@@ -84,7 +84,7 @@ func (h *handler) upload(w http.ResponseWriter, r *http.Request, user string) {
 		// request's context is not cancelled while its body is being read, so
 		// fail would take a closed tab for a 500 (#633).
 		if errors.Is(err, io.ErrUnexpectedEOF) {
-			h.badRequest(w, user, "The upload did not arrive whole.")
+			h.badRequest(w, r, user, tr(r, "The upload did not arrive whole."))
 			return
 		}
 		if err != nil {
@@ -111,15 +111,21 @@ func uploadType(declared, target string) string {
 	return "application/octet-stream"
 }
 
-// uploaded reads the count the redirect above carries. It is a number or it is
+// added reads the count the redirect above carries. It is a number or it is
 // nothing: the query string belongs to whoever typed the URL.
-func uploaded(raw string) string {
+func added(raw string) int {
 	n, err := strconv.Atoi(raw)
 	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
+// arrived is what the listing says about that count, in the request's language.
+func arrived(r *http.Request) string {
+	n := added(r.URL.Query().Get("added"))
+	if n == 0 {
 		return ""
 	}
-	if n == 1 {
-		return "1 file uploaded."
-	}
-	return strconv.Itoa(n) + " files uploaded."
+	return trn(r, "%d file uploaded.", "%d files uploaded.", n)
 }

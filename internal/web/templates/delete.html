@@ -2,19 +2,18 @@
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
     {{if .Names}}
-    <h1 class="h4">Delete {{len .Names}} item{{if gt (len .Names) 1}}s{{end}}</h1>
+    <h1 class="h4">{{tn "Delete %d item" "Delete %d items" (len .Names)}}</h1>
     {{else}}
-    <h1 class="h4">Delete {{if .IsDir}}folder{{else}}file{{end}}</h1>
+    <h1 class="h4">{{if .IsDir}}{{t "Delete folder"}}{{else}}{{t "Delete file"}}{{end}}</h1>
     {{end}}
     <div class="card card-body">
       <p class="mb-3">
         {{if .Names}}
-        {{if gt (len .Names) 1}}They{{else}}<code>{{index .Names 0}}</code>{{end}} will be moved to the <a href="/trash/">trash</a>.
+        {{if gt (len .Names) 1}}{{th "They will be moved to the %s." (a "/trash/" (t "trash"))}}{{else}}{{th "%s will be moved to the %s." (code (index .Names 0)) (a "/trash/" (t "trash"))}}{{end}}
+        {{else if .IsDir}}
+        {{if .Kept}}{{th "%s and everything inside it will be moved to the %s, where it is kept for %d days before it is destroyed for good." (code .Name) (a "/trash/" (t "trash")) .Kept}}{{else}}{{th "%s and everything inside it will be moved to the %s, where it is kept until you delete it from there." (code .Name) (a "/trash/" (t "trash"))}}{{end}}
         {{else}}
-        <code>{{.Name}}</code>
-        {{if .IsDir}}and everything inside it{{end}}
-        will be moved to the <a href="/trash/">trash</a>, where it is kept
-        {{if .Kept}}for {{.Kept}} days before it is destroyed for good{{else}}until you delete it from there{{end}}.
+        {{if .Kept}}{{th "%s will be moved to the %s, where it is kept for %d days before it is destroyed for good." (code .Name) (a "/trash/" (t "trash")) .Kept}}{{else}}{{th "%s will be moved to the %s, where it is kept until you delete it from there." (code .Name) (a "/trash/" (t "trash"))}}{{end}}
         {{end}}
       </p>
       <div class="d-flex gap-2">
@@ -22,9 +21,9 @@
           {{range .Names}}<input type="hidden" name="name" value="{{.}}">{{end}}
           {{if .Names}}<input type="hidden" name="confirm" value="1">{{end}}
           {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
-          <button class="btn btn-danger" type="submit">Delete</button>
+          <button class="btn btn-danger" type="submit">{{t "Delete"}}</button>
         </form>
-        <a class="btn btn-outline-secondary" href="{{.Back}}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{.Back}}">{{t "Cancel"}}</a>
       </div>
     </div>
   </div>

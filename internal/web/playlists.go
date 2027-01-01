@@ -98,8 +98,8 @@ func (h *handler) playlistPages(w http.ResponseWriter, r *http.Request, user str
 	}
 
 	w.Header().Set("Content-Security-Policy", albumPolicy)
-	h.render(w, http.StatusOK, pagePlaylist, view{
-		Title: pl.Name, User: user, Gallery: "Playlists", Player: true, Playlist: pv, Back: playlistsPrefix,
+	h.render(w, r, http.StatusOK, pagePlaylist, view{
+		Title: pl.Name, User: user, Gallery: tr(r, "Playlists"), Player: true, Playlist: pv, Back: playlistsPrefix,
 	})
 }
 
@@ -116,5 +116,5 @@ func (h *handler) playlistIndex(w http.ResponseWriter, r *http.Request, user str
 		})
 	}
 	w.Header().Set("Content-Security-Policy", albumPolicy)
-	h.render(w, http.StatusOK, pagePlaylists, view{Title: "Playlists", User: user, Gallery: "Playlists", Player: true, Playlists: rows})
+	h.render(w, r, http.StatusOK, pagePlaylists, view{Title: tr(r, "Playlists"), User: user, Gallery: tr(r, "Playlists"), Player: true, Playlists: rows})
 }

@@ -1,18 +1,16 @@
 {{define "content" -}}
 <div class="row justify-content-center">
   <div class="col-12 col-md-8 col-lg-6">
-    <h1 class="h4">Empty the trash</h1>
+    <h1 class="h4">{{t "Empty the trash"}}</h1>
     <div class="card card-body">
       <p class="mb-3">
-        Everything in the trash will be destroyed now &mdash; {{.TrashSize}} &mdash;
-        along with the pictures made from it. <strong>This cannot be
-        undone</strong>: there is nothing behind the trash.
+        {{th "Everything in the trash will be destroyed now — %s — along with the pictures made from it. %s: there is nothing behind the trash." .TrashSize (b (t "This cannot be undone"))}}
       </p>
       <div class="d-flex gap-2">
         <form method="post" action="{{.Action}}">
-          <button class="btn btn-danger" type="submit">Empty the trash</button>
+          <button class="btn btn-danger" type="submit">{{t "Empty the trash"}}</button>
         </form>
-        <a class="btn btn-outline-secondary" href="{{.Back}}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{.Back}}">{{t "Cancel"}}</a>
       </div>
     </div>
   </div>

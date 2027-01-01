@@ -3,7 +3,7 @@
      same thing from the same []crumb, and a fourth copy of this markup would
      be where they start to differ. */}}
 {{define "crumbs" -}}
-<nav aria-label="breadcrumb">
+<nav aria-label="{{t "breadcrumb"}}">
   <ol class="breadcrumb">
     {{range .Crumbs}}
     {{if .Last}}

@@ -165,11 +165,11 @@ func (h *handler) calendarMonth(w http.ResponseWriter, r *http.Request, user, na
 
 	cv := &calendarView{
 		Name:      displayName(c),
-		Month:     first.Format("January 2006"),
+		Month:     dated(r, first, "January 2006"),
 		Prev:      monthHref(user, name, first.AddDate(0, -1, 0)),
 		Next:      monthHref(user, name, first.AddDate(0, 1, 0)),
 		ThisMonth: calendarHref(user, name),
-		Weekdays:  weekdays(weekStart),
+		Weekdays:  weekdays(r, gridStart),
 		Zone:      now.Format("MST"),
 	}
 	if c.Holds(ical.CompEvent) {
@@ -179,7 +179,7 @@ func (h *handler) calendarMonth(w http.ResponseWriter, r *http.Request, user, na
 	var week []calendarDay
 	for day := gridStart; day.Before(gridEnd); day = day.AddDate(0, 0, 1) {
 		d := calendarDay{
-			Number: day.Day(), Label: day.Format("Monday 2 January"),
+			Number: day.Day(), Label: dated(r, day, "Monday 2 January"),
 			InMonth: day.Month() == first.Month(), Today: day.Equal(today),
 		}
 		if cv.New != "" {
@@ -188,7 +188,7 @@ func (h *handler) calendarMonth(w http.ResponseWriter, r *http.Request, user, na
 		next := day.AddDate(0, 0, 1)
 		for _, e := range events {
 			if e.Start.Before(next) && (e.End.After(day) || e.End.Equal(e.Start) && !e.Start.Before(day)) {
-				d.Events = append(d.Events, eventRow(e, name, day))
+				d.Events = append(d.Events, eventRow(r, e, name, day))
 			}
 		}
 		week = append(week, d)
@@ -208,26 +208,26 @@ func (h *handler) calendarMonth(w http.ResponseWriter, r *http.Request, user, na
 			})
 		}
 	}
-	h.render(w, http.StatusOK, pageCalendar, view{Title: cv.Name, User: user, Calendar: cv})
+	h.render(w, r, http.StatusOK, pageCalendar, view{Title: cv.Name, User: user, Calendar: cv})
 }
 
-// weekdays are the grid's headings, from the day the week starts on.
-func weekdays(start time.Weekday) []string {
+// weekdays are the grid's headings, from the day its first column is.
+func weekdays(r *http.Request, first time.Time) []string {
 	out := make([]string, 7)
 	for i := range out {
-		out[i] = time.Weekday((int(start) + i) % 7).String()[:3]
+		out[i] = dated(r, first.AddDate(0, 0, i), "Mon")
 	}
 	return out
 }
 
 // eventRow is one event as one day shows it: its time when it starts that
 // day, and nothing when it is all day or began on a day before.
-func eventRow(e calendar.Occurrence, cal string, day time.Time) calendarEvent {
+func eventRow(r *http.Request, e calendar.Occurrence, cal string, day time.Time) calendarEvent {
 	row := calendarEvent{
 		Href: eventHref(eventEditPrefix, cal, e.Object) + instanceQuery(e.Instance), Summary: e.Summary, Location: e.Location, AllDay: e.AllDay,
 	}
 	if row.Summary == "" {
-		row.Summary = "(no title)"
+		row.Summary = tr(r, "(no title)")
 	}
 	if !e.AllDay && !e.Start.Before(day) {
 		row.Time = e.Start.Format("15:04")

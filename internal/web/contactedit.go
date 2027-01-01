@@ -54,13 +54,42 @@ type contactForm struct {
 	Phones       []contactValue
 	Emails       []contactValue
 	Addresses    []contactAddress
-	PhoneKinds   []string
-	PlaceKinds   []string
+	PhoneKinds   []contactKind
+	PlaceKinds   []contactKind
 	NameError    string
 	BirthdayErr  string
 	// Changed is the contact having been written somewhere else since this
 	// form was drawn.
 	Changed bool
+}
+
+// contactKind is a kind a number or an address can be given: the vCard type
+// the form posts, and the word the page has for it.
+type contactKind struct {
+	Value, Label string
+}
+
+// kindWord is a vCard type as a person would say it.
+func kindWord(r *http.Request, kind string) string {
+	switch kind {
+	case vcard.TypeCell:
+		return tr(r, "cell")
+	case vcard.TypeHome:
+		return tr(r, "home")
+	case vcard.TypeWork:
+		return tr(r, "work")
+	case vcard.TypeFax:
+		return tr(r, "fax")
+	}
+	return kind
+}
+
+func kindsIn(r *http.Request, kinds []string) []contactKind {
+	out := make([]contactKind, len(kinds))
+	for i, k := range kinds {
+		out[i] = contactKind{Value: k, Label: kindWord(r, k)}
+	}
+	return out
 }
 
 // contactValue is a number or an address. Index is where it is among the
@@ -91,7 +120,7 @@ func (h *handler) newContactForm(w http.ResponseWriter, r *http.Request, user st
 		h.fail(w, r, user, err)
 		return
 	}
-	h.renderContact(w, http.StatusOK, user, book, "", withBlankRows(&contactForm{}))
+	h.renderContact(w, r, http.StatusOK, user, book, "", withBlankRows(&contactForm{}))
 }
 
 func (h *handler) editContactForm(w http.ResponseWriter, r *http.Request, user string) {
@@ -103,7 +132,7 @@ func (h *handler) editContactForm(w http.ResponseWriter, r *http.Request, user s
 	}
 	f := contactFormOf(card)
 	f.ETag = etag
-	h.renderContact(w, http.StatusOK, user, book, name, withBlankRows(f))
+	h.renderContact(w, r, http.StatusOK, user, book, name, withBlankRows(f))
 }
 
 func (h *handler) createContact(w http.ResponseWriter, r *http.Request, user string) {
@@ -122,7 +151,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 	posted := postedContact(r)
 	if add := r.PostFormValue("add"); add != "" {
 		posted.addRow(add)
-		h.renderContact(w, http.StatusOK, user, book, name, posted)
+		h.renderContact(w, r, http.StatusOK, user, book, name, posted)
 		return
 	}
 
@@ -146,7 +175,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 		switch {
 		case errors.Is(err, db.ErrNotFound):
 			posted.Changed = true
-			h.renderContact(w, http.StatusConflict, user, book, name, posted)
+			h.renderContact(w, r, http.StatusConflict, user, book, name, posted)
 			return
 		case err != nil:
 			h.fail(w, r, user, err)
@@ -156,8 +185,8 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 	}
 
 	shown := contactFormOf(card)
-	if !posted.check(shown) {
-		h.renderContact(w, http.StatusBadRequest, user, book, r.PathValue("name"), posted)
+	if !posted.check(r, shown) {
+		h.renderContact(w, r, http.StatusBadRequest, user, book, r.PathValue("name"), posted)
 		return
 	}
 	posted.applyTo(card, shown)
@@ -171,7 +200,7 @@ func (h *handler) saveContact(w http.ResponseWriter, r *http.Request, user, book
 	switch {
 	case errors.Is(err, errChanged):
 		posted.Changed = true
-		h.renderContact(w, http.StatusConflict, user, book, r.PathValue("name"), posted)
+		h.renderContact(w, r, http.StatusConflict, user, book, r.PathValue("name"), posted)
 	case err != nil:
 		h.fail(w, r, user, err)
 	default:
@@ -186,8 +215,8 @@ func (h *handler) deleteContactForm(w http.ResponseWriter, r *http.Request, user
 		h.fail(w, r, user, err)
 		return
 	}
-	h.render(w, http.StatusOK, pageUncontact, view{
-		Title: "Delete contact", User: user, Name: card.PreferredValue(vcard.FieldFormattedName),
+	h.render(w, r, http.StatusOK, pageUncontact, view{
+		Title: tr(r, "Delete contact"), User: user, Name: card.PreferredValue(vcard.FieldFormattedName),
 		Action: contactHref(contactDeletePrefix, book, name), Back: contactHref(contactEditPrefix, book, name),
 	})
 }
@@ -210,16 +239,16 @@ func (h *handler) storedContact(r *http.Request, user, book, name string) (vcard
 	return card, c.ETag, err
 }
 
-func (h *handler) renderContact(w http.ResponseWriter, status int, user, book, name string, f *contactForm) {
-	f.PhoneKinds, f.PlaceKinds = phoneKinds, placeKinds
+func (h *handler) renderContact(w http.ResponseWriter, r *http.Request, status int, user, book, name string, f *contactForm) {
+	f.PhoneKinds, f.PlaceKinds = kindsIn(r, phoneKinds), kindsIn(r, placeKinds)
 	f.Back = addressBookHref(user, book)
 	if name == "" {
-		f.Heading, f.Action = "New contact", contactHref(contactNewPrefix, book, "")
+		f.Heading, f.Action = tr(r, "New contact"), contactHref(contactNewPrefix, book, "")
 	} else {
-		f.Heading, f.Action = "Edit contact", contactHref(contactEditPrefix, book, name)
+		f.Heading, f.Action = tr(r, "Edit contact"), contactHref(contactEditPrefix, book, name)
 		f.Delete = contactHref(contactDeletePrefix, book, name)
 	}
-	h.render(w, status, pageContact, view{Title: f.Heading, User: user, Contact: f})
+	h.render(w, r, status, pageContact, view{Title: f.Heading, User: user, Contact: f})
 }
 
 // contactFormOf is what the form shows of a card, trimmed as a post is so
@@ -325,19 +354,19 @@ func postedContact(r *http.Request) *contactForm {
 // check marks what cannot be stored, and says whether anything was. A
 // birthday is read only when it changed, since one the date field could not
 // hold comes back as the text it was.
-func (f *contactForm) check(shown *contactForm) bool {
+func (f *contactForm) check(r *http.Request, shown *contactForm) bool {
 	ok := true
 	if f.Given == "" && f.Family == "" && f.Org == "" {
-		f.NameError, ok = "A contact needs a name or a company.", false
+		f.NameError, ok = tr(r, "A contact needs a name or a company."), false
 	}
 	for i := range f.Emails {
 		if v := f.Emails[i].Value; !strings.Contains(v, "@") || strings.ContainsAny(v, " \t") {
-			f.Emails[i].Error, ok = v+" is not an email address.", false
+			f.Emails[i].Error, ok = tr(r, "%s is not an email address.", v), false
 		}
 	}
 	if f.Birthday != "" && f.Birthday != shown.Birthday {
 		if _, err := time.Parse(time.DateOnly, f.Birthday); err != nil {
-			f.BirthdayErr, ok = "A birthday is a date.", false
+			f.BirthdayErr, ok = tr(r, "A birthday is a date."), false
 		}
 	}
 	return ok

@@ -48,8 +48,8 @@ type eventForm struct {
 	Summary, Location, Description         string
 	AllDay                                 bool
 	StartDate, StartTime, EndDate, EndTime string
-	// Repeats is how a repeating event's rule reads, and empty for one that
-	// does not repeat.
+	// Repeats is how a repeating event repeats, and empty for one that does
+	// not: the kind repeats gives, and on the page the words for it.
 	Repeats string
 	// Freq and Until are the rule as the form writes one, and RuleFixed is
 	// a rule it cannot, or an occurrence, which has none.
@@ -92,7 +92,7 @@ func (h *handler) newEventForm(w http.ResponseWriter, r *http.Request, user stri
 		}
 	}
 	f := &eventForm{StartDate: day, StartTime: "09:00", EndDate: day, EndTime: "10:00"}
-	h.renderEvent(w, http.StatusOK, user, cal, "", f)
+	h.renderEvent(w, r, http.StatusOK, user, cal, "", f)
 }
 
 func (h *handler) editEventForm(w http.ResponseWriter, r *http.Request, user string) {
@@ -108,7 +108,7 @@ func (h *handler) editEventForm(w http.ResponseWriter, r *http.Request, user str
 		return
 	}
 	f.ETag = etag
-	h.renderEvent(w, http.StatusOK, user, cal, name, f)
+	h.renderEvent(w, r, http.StatusOK, user, cal, name, f)
 }
 
 // formFor is the form for the event in stored, or for the occurrence instance
@@ -166,7 +166,7 @@ func (h *handler) saveEvent(w http.ResponseWriter, r *http.Request, user, cal, n
 		switch {
 		case errors.Is(err, db.ErrNotFound):
 			posted.Changed = true
-			h.renderEvent(w, http.StatusConflict, user, cal, name, posted)
+			h.renderEvent(w, r, http.StatusConflict, user, cal, name, posted)
 			return
 		case err != nil:
 			h.fail(w, r, user, err)
@@ -181,9 +181,9 @@ func (h *handler) saveEvent(w http.ResponseWriter, r *http.Request, user, cal, n
 	}
 	posted.keep(shown)
 
-	start, end, ok := posted.check(shown, zone)
+	start, end, ok := posted.check(r, shown, zone)
 	if !ok {
-		h.renderEvent(w, http.StatusBadRequest, user, cal, r.PathValue("name"), posted)
+		h.renderEvent(w, r, http.StatusBadRequest, user, cal, r.PathValue("name"), posted)
 		return
 	}
 	back := monthHref(user, cal, start)
@@ -205,7 +205,7 @@ func (h *handler) saveEvent(w http.ResponseWriter, r *http.Request, user, cal, n
 	switch {
 	case errors.Is(err, errChanged):
 		posted.Changed = true
-		h.renderEvent(w, http.StatusConflict, user, cal, r.PathValue("name"), posted)
+		h.renderEvent(w, r, http.StatusConflict, user, cal, r.PathValue("name"), posted)
 	case err != nil:
 		h.fail(w, r, user, err)
 	default:
@@ -225,18 +225,18 @@ func (h *handler) deleteEventForm(w http.ResponseWriter, r *http.Request, user s
 		h.fail(w, r, user, err)
 		return
 	}
-	h.renderUnevent(w, http.StatusOK, user, cal, name, f)
+	h.renderUnevent(w, r, http.StatusOK, user, cal, name, f)
 }
 
 // renderUnevent asks before deleting an event, or one occurrence of it with
 // every occurrence offered beside it.
-func (h *handler) renderUnevent(w http.ResponseWriter, status int, user, cal, name string, f *eventForm) {
+func (h *handler) renderUnevent(w http.ResponseWriter, r *http.Request, status int, user, cal, name string, f *eventForm) {
 	q := instanceQuery(f.Instance)
 	if f.Instance != "" && f.series {
 		f.Series = eventHref(eventDeletePrefix, cal, name)
 	}
-	h.render(w, status, pageUnevent, view{
-		Title: "Delete event", User: user, Event: f,
+	h.render(w, r, status, pageUnevent, view{
+		Title: tr(r, "Delete event"), User: user, Event: f,
 		Action: eventHref(eventDeletePrefix, cal, name) + q, Back: eventHref(eventEditPrefix, cal, name) + q,
 	})
 }
@@ -309,7 +309,7 @@ func (h *handler) deleteOccurrence(w http.ResponseWriter, r *http.Request, user,
 	switch {
 	case errors.Is(err, errChanged):
 		f.Changed = true
-		h.renderUnevent(w, http.StatusConflict, user, cal, name, f)
+		h.renderUnevent(w, r, http.StatusConflict, user, cal, name, f)
 	case err != nil:
 		h.fail(w, r, user, err)
 	default:
@@ -351,23 +351,24 @@ func (h *handler) storedEvent(r *http.Request, user, cal, name string) (*ical.Ca
 	return stored, o.ETag, err
 }
 
-func (h *handler) renderEvent(w http.ResponseWriter, status int, user, cal, name string, f *eventForm) {
+func (h *handler) renderEvent(w http.ResponseWriter, r *http.Request, status int, user, cal, name string, f *eventForm) {
 	f.Zone = time.Now().In(h.zone()).Format("MST")
 	f.Back = calendarHref(user, cal)
 	if d, err := time.ParseInLocation(time.DateOnly, f.StartDate, h.zone()); err == nil {
 		f.Back = monthHref(user, cal, d)
 	}
 	if name == "" {
-		f.Heading, f.Action = "New event", eventHref(eventNewPrefix, cal, "")
+		f.Heading, f.Action = tr(r, "New event"), eventHref(eventNewPrefix, cal, "")
 	} else {
 		q := instanceQuery(f.Instance)
-		f.Heading, f.Action = "Edit event", eventHref(eventEditPrefix, cal, name)+q
+		f.Heading, f.Action = tr(r, "Edit event"), eventHref(eventEditPrefix, cal, name)+q
 		f.Delete = eventHref(eventDeletePrefix, cal, name) + q
 		if f.Instance != "" && f.series {
 			f.Series = eventHref(eventEditPrefix, cal, name)
 		}
 	}
-	h.render(w, status, pageEvent, view{Title: f.Heading, User: user, Event: f})
+	f.Repeats = repeatsWords(r, f.Repeats)
+	h.render(w, r, status, pageEvent, view{Title: f.Heading, User: user, Event: f})
 }
 
 func newEvent() *ical.Calendar {
@@ -433,12 +434,15 @@ func eventFormOf(ev *ical.Component, zone *time.Location) (*eventForm, error) {
 	return f, nil
 }
 
-// repeats is how an event's rule reads in a sentence's subject position.
+// repeats is how an event repeats: the frequency of its rule as the form
+// posts one, repeatsDates for one that names its days, repeatsSomehow for a
+// rule with no frequency this page has a word for, and nothing for an event
+// that does not repeat.
 func repeats(ev *ical.Component) string {
 	rule := ev.Props.Get(ical.PropRecurrenceRule)
 	if rule == nil {
 		if ev.Props.Get(ical.PropRecurrenceDates) != nil {
-			return "Repeats on chosen dates"
+			return repeatsDates
 		}
 		return ""
 	}
@@ -446,11 +450,36 @@ func repeats(ev *ical.Component) string {
 		if freq, ok := strings.CutPrefix(strings.ToUpper(part), "FREQ="); ok {
 			switch freq {
 			case "DAILY", "WEEKLY", "MONTHLY", "YEARLY":
-				return "Repeats " + strings.ToLower(freq)
+				return strings.ToLower(freq)
 			}
 		}
 	}
-	return "Repeats"
+	return repeatsSomehow
+}
+
+const (
+	repeatsDates   = "dates"
+	repeatsSomehow = "somehow"
+)
+
+// repeatsWords is what repeats found, as it reads in a sentence's subject
+// position.
+func repeatsWords(r *http.Request, kind string) string {
+	switch kind {
+	case "":
+		return ""
+	case repeatsDates:
+		return tr(r, "Repeats on chosen dates")
+	case "daily":
+		return tr(r, "Repeats daily")
+	case "weekly":
+		return tr(r, "Repeats weekly")
+	case "monthly":
+		return tr(r, "Repeats monthly")
+	case "yearly":
+		return tr(r, "Repeats yearly")
+	}
+	return tr(r, "Repeats")
 }
 
 func postedEvent(r *http.Request) *eventForm {
@@ -481,68 +510,67 @@ func (f *eventForm) keep(shown *eventForm) {
 // check marks what cannot be stored and reads when the event is, with an
 // all-day event's end the day after the last it covers. An end left empty is
 // the start's day, and an hour after it.
-func (f *eventForm) check(shown *eventForm, zone *time.Location) (start, end time.Time, ok bool) {
+func (f *eventForm) check(r *http.Request, shown *eventForm, zone *time.Location) (start, end time.Time, ok bool) {
 	ok = true
 	if f.Summary == "" {
-		f.SummaryErr, ok = "An event needs a title.", false
+		f.SummaryErr, ok = tr(r, "An event needs a title."), false
 	}
 	if (shown.Repeats != "" || f.Instance != "") && f.AllDay != shown.AllDay {
-		f.WhenErr = "A repeating event cannot change between all day and timed here."
+		f.WhenErr = tr(r, "A repeating event cannot change between all day and timed here.")
 		return start, end, false
 	}
 	if f.Freq != "" && !freqs[f.Freq] {
-		f.WhenErr = "That is not a way to repeat."
+		f.WhenErr = tr(r, "That is not a way to repeat.")
 		return start, end, false
 	}
 	moved := f.StartDate != shown.StartDate || !f.AllDay && f.StartTime != shown.StartTime
 	if shown.Exceptions && (moved || f.Freq != shown.Freq || f.Until != shown.Until) {
-		f.WhenErr = "Some occurrences of this event were changed or deleted on their own, " +
-			"so when it starts and how it repeats cannot change here."
+		f.WhenErr = tr(r, "Some occurrences of this event were changed or deleted on their own, so when it starts and how it repeats cannot change here.")
 		return start, end, false
 	}
 	day, err := time.ParseInLocation(time.DateOnly, f.StartDate, zone)
 	if err != nil {
-		f.WhenErr = "An event needs the day it starts on."
+		f.WhenErr = tr(r, "An event needs the day it starts on.")
 		return start, end, false
 	}
 	if f.Until != "" {
 		last, untilErr := time.ParseInLocation(time.DateOnly, f.Until, zone)
 		switch {
 		case untilErr != nil:
-			f.WhenErr = "The last day it repeats on is not a date."
+			f.WhenErr = tr(r, "The last day it repeats on is not a date.")
 			return start, end, false
 		case last.Before(day):
-			f.WhenErr = "An event cannot stop repeating before it starts."
+			f.WhenErr = tr(r, "An event cannot stop repeating before it starts.")
 			return start, end, false
 		}
 	}
 	lastDay := day
 	if f.EndDate != "" {
 		if lastDay, err = time.ParseInLocation(time.DateOnly, f.EndDate, zone); err != nil {
-			f.WhenErr = "The end is not a date."
+			f.WhenErr = tr(r, "The end is not a date.")
 			return start, end, false
 		}
 	}
 	if f.AllDay {
 		if lastDay.Before(day) {
-			f.WhenErr = "An event cannot end before it starts."
+			f.WhenErr = tr(r, "An event cannot end before it starts.")
 			return start, end, false
 		}
 		return day, lastDay.AddDate(0, 0, 1), ok
 	}
 	if start, err = clock(day, f.StartTime); err != nil {
-		f.WhenErr = "An event needs the time it starts at, or to be all day."
+		f.WhenErr = tr(r, "An event needs the time it starts at, or to be all day.")
 		return start, end, false
 	}
 	end = start.Add(time.Hour)
 	if f.EndTime != "" {
 		if end, err = clock(lastDay, f.EndTime); err != nil {
-			f.WhenErr = "The end is not a time."
+			f.WhenErr = tr(r, "The end is not a time.")
 			return start, end, false
 		}
 	}
 	if end.Before(start) {
-		f.WhenErr = "An event cannot end before it starts."
+		f.WhenErr = tr(r, "An event cannot end before it starts.")
 		return start, end, false
 	}
 	return start, end, ok

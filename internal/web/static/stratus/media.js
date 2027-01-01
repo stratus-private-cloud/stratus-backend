@@ -9,8 +9,9 @@
   }
   var session = navigator.mediaSession;
 
-  function handle(action, label) {
-    var button = document.querySelector('#player button[aria-label="' + label + '"]');
+  // By data-media and not by the label, which is in the page's language (#738).
+  function handle(action, which) {
+    var button = document.querySelector('#player button[data-media="' + which + '"]');
     try {
       // Null takes the control away, so the last track offers no next.
       session.setActionHandler(action, button ? function () { button.click(); } : null);
@@ -32,8 +33,8 @@
         artwork: tags.artwork ? [{ src: tags.artwork }] : [],
       });
     }
-    handle("previoustrack", "Previous");
-    handle("nexttrack", "Next");
+    handle("previoustrack", "previous");
+    handle("nexttrack", "next");
   }
 
   describe();

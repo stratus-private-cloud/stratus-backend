@@ -11,7 +11,8 @@ document.querySelectorAll("[data-reveals]").forEach(function (button) {
   }
   function show(shown) {
     field.type = shown ? "text" : "password";
-    button.textContent = shown ? "Hide" : "Show";
+    // The words are the page's, in its language (#738).
+    button.textContent = button.getAttribute(shown ? "data-hide" : "data-show");
     button.setAttribute("aria-pressed", shown ? "true" : "false");
   }
   button.classList.remove("d-none");
