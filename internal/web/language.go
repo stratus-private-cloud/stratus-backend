@@ -70,5 +70,26 @@ func wording(l *i18n.Lang) template.FuncMap {
 		"tn":   l.N,
 		"th":   l.HTML,
 		"lang": l.Code,
+		// What th takes for the markup inside a sentence, since a template
+		// has no other way to hand a function something already escaped.
+		"a":    anchor,
+		"code": func(text string) template.HTML { return wrap("code", text) },
+		"b":    func(text string) template.HTML { return wrap("strong", text) },
 	}
+}
+
+// anchor is a link for th to put inside a sentence, with a class when the
+// page's own link had one.
+func anchor(href, text string, class ...string) template.HTML {
+	attr := ""
+	if len(class) > 0 {
+		attr = ` class="` + template.HTMLEscapeString(class[0]) + `"`
+	}
+	//nolint:gosec // every part escaped here
+	return template.HTML(`<a` + attr + ` href="` + template.HTMLEscapeString(href) + `">` + template.HTMLEscapeString(text) + `</a>`)
+}
+
+func wrap(tag, text string) template.HTML {
+	//nolint:gosec // the tag is a literal of this file's and the text is escaped
+	return template.HTML("<" + tag + ">" + template.HTMLEscapeString(text) + "</" + tag + ">")
 }
