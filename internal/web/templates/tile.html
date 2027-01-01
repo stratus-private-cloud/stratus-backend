@@ -4,10 +4,14 @@
      shared -- the row around it and the way to the next page are each page's
      own. */}}
 {{define "tile" -}}
-<div class="col-4 col-sm-3 col-md-2{{if .Face}} position-relative{{end}}">
+{{/* Flush: the cell has no padding, and on a phone the row keeps Bootstrap's
+     default gutter only for its negative margins, which are exactly the
+     container's padding, so the grid reaches both edges (gx-sm-0 on the row
+     ends that where the container stops being the screen). */}}
+<div class="col-4 col-sm-3 col-md-2 px-0{{if .Face}} position-relative{{end}}">
   {{/* The square is one level in, because `.ratio > *` stretches every direct
        child to the whole box and the badge below is not a picture. */}}
-  <a href="{{.Href}}" class="d-block position-relative bg-body-secondary rounded overflow-hidden"
+  <a href="{{.Href}}" class="d-block position-relative bg-body-secondary overflow-hidden"
      title="{{.Name}}">
     {{/* The name is what names this link for a screen reader, and it is text
          here rather than the picture's alt because the picture is a layer over
