@@ -20,7 +20,7 @@
 #
 # The versions are pinned because they decide the model: a different torch
 # exports different node names, and KEEP_FLOAT names one.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 \
  && pip install --no-cache-dir transformers==4.51.3 huggingface_hub==0.36.2 onnx==1.17.0 \
